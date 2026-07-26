@@ -85,37 +85,35 @@ export default function FileUpload({ onUploadComplete, assessmentScope }: FileUp
   }
 
   return (
-    <div className="space-y-8">
+    <div className="federal-upload space-y-6">
       {/* Dropzone */}
       <div
         {...getRootProps()}
         className={`
-          border-3 border-dashed rounded-3xl p-20 text-center cursor-pointer
-          transition-all duration-300 transform hover:scale-[1.02]
-          backdrop-blur-xl shadow-2xl
+          border-2 border-dashed p-8 sm:p-12 text-center cursor-pointer
+          transition-colors
           ${isDragActive 
-            ? 'border-purple-400 bg-purple-500/20 scale-105 shadow-purple-500/50' 
-            : 'border-purple-400/50 hover:border-purple-400 bg-white/5 hover:bg-white/10 hover:shadow-purple-500/30'
+            ? 'border-blue-700 bg-blue-50'
+            : 'border-slate-400 hover:border-blue-700 bg-slate-50 hover:bg-blue-50'
           }
         `}
       >
         <input {...getInputProps({ 'aria-label': 'Upload evidence files' })} />
-        <div className="relative inline-block mb-8">
-          <div className="absolute inset-0 bg-gradient-to-r from-purple-500 via-blue-500 to-indigo-500 rounded-full blur-2xl opacity-60 animate-pulse"></div>
-          <Upload className="relative w-24 h-24 mx-auto text-purple-300" />
+        <div className="inline-flex mb-5 p-3 bg-white border border-slate-300">
+          <Upload className="w-9 h-9 text-blue-800" />
         </div>
-        <p className="text-3xl font-bold text-white mb-4">
-          {isDragActive ? 'Drop your files here!' : 'Drag & Drop Files Here'}
+        <p className="text-xl font-bold text-slate-900 mb-2">
+          {isDragActive ? 'Drop evidence files here' : 'Upload evidence files'}
         </p>
-        <p className="text-lg text-purple-200 mb-6">
-          or click to browse from your computer
+        <p className="text-base text-slate-600 mb-5">
+          Drag and drop files or select files from your device
         </p>
-        <div className="inline-flex items-center space-x-2 px-8 py-3 bg-purple-500/30 backdrop-blur-sm rounded-full border border-purple-400/40">
-          <span className="text-sm font-bold text-white">
-            PDF • DOCX • PNG • JPG • JSON • YAML
+        <div className="inline-flex items-center px-4 py-2 bg-white border border-slate-300">
+          <span className="text-sm font-semibold text-slate-700">
+            PDF, DOCX, PNG, JPG, JSON, or YAML
           </span>
         </div>
-        <p className="mt-6 text-sm text-purple-300 font-medium">Maximum 50MB per file</p>
+        <p className="mt-4 text-sm text-slate-600">Maximum 50 MB per file</p>
       </div>
 
       {/* File List */}
@@ -175,25 +173,22 @@ export default function FileUpload({ onUploadComplete, assessmentScope }: FileUp
         onClick={handleUpload}
         disabled={files.length === 0 || uploading}
         className="
-          w-full bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600
-          text-white font-bold text-lg py-5 px-8 rounded-2xl
-          hover:from-indigo-700 hover:via-purple-700 hover:to-pink-700
-          disabled:opacity-50 disabled:cursor-not-allowed
-          transition-all duration-300 transform hover:scale-105 hover:shadow-2xl
+          w-full bg-blue-700 hover:bg-blue-800
+          text-white font-bold text-base py-4 px-8
+          disabled:bg-slate-400 disabled:cursor-not-allowed
+          transition-colors
           flex items-center justify-center space-x-3
-          relative overflow-hidden group
         "
       >
-        <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/20 to-white/0 transform -skew-x-12 -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
         {uploading ? (
           <>
-            <Loader2 className="w-6 h-6 animate-spin relative z-10" />
-            <span className="relative z-10">Uploading & Processing...</span>
+            <Loader2 className="w-5 h-5 animate-spin" />
+            <span>Uploading and processing</span>
           </>
         ) : (
           <>
-            <Upload className="w-6 h-6 relative z-10" />
-            <span className="relative z-10">Analyze {files.length} Document{files.length !== 1 ? 's' : ''}</span>
+            <Upload className="w-5 h-5" />
+            <span>Analyze {files.length} document{files.length !== 1 ? 's' : ''}</span>
           </>
         )}
       </button>

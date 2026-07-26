@@ -60,7 +60,7 @@ export default function ResultsDashboard({ results, sessionId, sessionToken, onR
   }
 
   return (
-    <div className="space-y-8">
+    <div className="federal-results space-y-8">
       {/* Success Header */}
       <div className="backdrop-blur-xl bg-white/10 rounded-3xl shadow-2xl border border-white/30 p-10 hover:shadow-purple-500/20 transition-all">
         <div className="flex items-center justify-between">

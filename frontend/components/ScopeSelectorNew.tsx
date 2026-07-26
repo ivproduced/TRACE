@@ -364,23 +364,23 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
   }
 
   return (
-    <div className="space-y-6">
+    <div className="federal-section space-y-6">
       {/* Workflow Mode Selector */}
-      <div className="flex flex-col items-stretch justify-center gap-4 p-4 sm:flex-row sm:items-center sm:p-6 bg-gradient-to-r from-slate-900/80 to-blue-950/40 rounded-2xl border border-slate-800/60">
+      <div className="federal-mode-selector flex flex-col items-stretch justify-center gap-3 p-3 sm:flex-row sm:items-center bg-white border border-slate-300">
         <button
           aria-pressed={workflowMode === 'custom'}
           onClick={() => {
             setWorkflowMode('custom')
             setBaseline('all') // Custom mode uses full catalog
           }}
-          className={`flex-1 flex flex-col items-center gap-3 p-6 rounded-xl border-2 transition-all duration-200 ${
+          className={`flex-1 flex items-start gap-4 p-5 border-l-4 text-left transition-colors ${
             workflowMode === 'custom'
-              ? 'border-cyan-500 bg-gradient-to-br from-cyan-500/20 to-blue-500/20 shadow-xl ring-4 ring-cyan-500/20'
-              : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-600'
+              ? 'border-blue-700 bg-blue-50'
+              : 'border-slate-300 bg-white hover:bg-slate-50'
           }`}
         >
           <Target className={`h-8 w-8 ${workflowMode === 'custom' ? 'text-cyan-400' : 'text-slate-500'}`} />
-          <div className="text-center">
+          <div className="text-left flex-1">
             <h3 className={`text-lg font-bold mb-1 ${workflowMode === 'custom' ? 'text-white' : 'text-slate-300'}`}>
               Build Custom Baseline
             </h3>
@@ -397,14 +397,14 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
             setWorkflowMode('template')
             setBaseline('moderate') // Template mode uses selected baseline
           }}
-          className={`flex-1 flex flex-col items-center gap-3 p-6 rounded-xl border-2 transition-all duration-200 ${
+          className={`flex-1 flex items-start gap-4 p-5 border-l-4 text-left transition-colors ${
             workflowMode === 'template'
-              ? 'border-blue-500 bg-gradient-to-br from-blue-500/20 to-indigo-500/20 shadow-xl ring-4 ring-blue-500/20'
-              : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-600'
+              ? 'border-blue-700 bg-blue-50'
+              : 'border-slate-300 bg-white hover:bg-slate-50'
           }`}
         >
           <Layers className={`h-8 w-8 ${workflowMode === 'template' ? 'text-blue-400' : 'text-slate-500'}`} />
-          <div className="text-center">
+          <div className="text-left flex-1">
             <h3 className={`text-lg font-bold mb-1 ${workflowMode === 'template' ? 'text-white' : 'text-slate-300'}`}>
               Use NIST Template
             </h3>

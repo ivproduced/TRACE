@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
+import { Source_Sans_3 } from 'next/font/google'
 import './globals.css'
 
-const inter = Inter({ subsets: ['latin'] })
+const sourceSans = Source_Sans_3({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
   title: 'TRACE - Traceable Risk, Artifact & Control Evaluation',
@@ -16,7 +16,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="w-full">
-      <body className={`${inter.className} w-full`}>{children}</body>
+      <body className={`${sourceSans.className} w-full`}>{children}</body>
     </html>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Loader2, CheckCircle, AlertCircle } from 'lucide-react'
+import { Loader2, CheckCircle, AlertCircle, Upload, Bot, Target, FileText, Search, Map, ClipboardCheck, ShieldCheck, Wrench, Flag } from 'lucide-react'
 import axios from 'axios'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
@@ -120,40 +120,39 @@ export default function ProcessingStatus({ sessionId, sessionToken, onComplete }
   }
 
   const stages = [
-    { id: 'uploading', label: 'Uploading Files', icon: '📤' },
-    { id: 'initializing', label: 'Initializing AI Agents', icon: '🤖' },
-    { id: 'scoping', label: 'Applying Scope', icon: '🎯' },
-    { id: 'processing', label: 'Processing Documents', icon: '📄' },
-    { id: 'analyzing', label: 'Analyzing Evidence', icon: '🔍' },
-    { id: 'mapping', label: 'Mapping Controls', icon: '🗺️' },
-    { id: 'generating', label: 'Generating OSCAL', icon: '📋' },
-    { id: 'validating_nist', label: 'NIST Validation', icon: '✅' },
-    { id: 'validating_oscal', label: 'OSCAL Validation', icon: '📝' },
-    { id: 'planning', label: 'Planning Remediation', icon: '🛠️' },
-    { id: 'finalizing', label: 'Finalizing Results', icon: '🎉' },
+    { id: 'uploading', label: 'Uploading files', icon: Upload },
+    { id: 'initializing', label: 'Initializing analysis services', icon: Bot },
+    { id: 'scoping', label: 'Applying assessment scope', icon: Target },
+    { id: 'processing', label: 'Processing documents', icon: FileText },
+    { id: 'analyzing', label: 'Analyzing evidence', icon: Search },
+    { id: 'mapping', label: 'Mapping controls', icon: Map },
+    { id: 'generating', label: 'Generating OSCAL artifacts', icon: ClipboardCheck },
+    { id: 'validating_nist', label: 'Validating NIST controls', icon: ShieldCheck },
+    { id: 'validating_oscal', label: 'Validating OSCAL output', icon: ClipboardCheck },
+    { id: 'planning', label: 'Planning remediation', icon: Wrench },
+    { id: 'finalizing', label: 'Finalizing results', icon: Flag },
   ]
 
   const currentStageIndex = stages.findIndex(s => s.id === status.stage)
 
   return (
-    <div className="glass-effect rounded-2xl shadow-2xl border border-white/30 p-10" aria-busy="true">
+    <div className="federal-processing bg-white border border-slate-300 p-6 sm:p-10" aria-busy="true">
       {/* Header */}
       <div className="text-center mb-10">
-        <div className="relative inline-block mb-6">
-          <div className="absolute inset-0 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full blur-2xl animate-glow"></div>
-          <Loader2 className="relative w-20 h-20 mx-auto text-indigo-600 animate-spin" />
+        <div className="inline-block mb-5">
+          <Loader2 className="w-12 h-12 mx-auto text-blue-700 animate-spin" />
         </div>
-        <h2 className="text-3xl font-black gradient-text mb-3">
-          AI Agents Processing Your Documents
+        <h2 className="text-2xl font-bold text-slate-900 mb-3">
+          Assessment in progress
         </h2>
-        <p className="text-slate-200 text-lg" role="status" aria-live="polite">{status.message}</p>
+        <p className="text-slate-600 text-base" role="status" aria-live="polite">{status.message}</p>
       </div>
 
       {/* Progress Bar */}
       <div className="mb-10">
         <div className="flex justify-between items-center mb-3">
-          <span className="text-sm font-bold text-white">Overall Progress</span>
-          <span className="text-lg font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">
+          <span className="text-sm font-bold text-slate-900">Overall progress</span>
+          <span className="text-lg font-bold text-blue-800">
             {status.progress}%
           </span>
         </div>
@@ -167,10 +166,9 @@ export default function ProcessingStatus({ sessionId, sessionToken, onComplete }
           aria-valuetext={`${status.progress}% complete: ${status.current_step}`}
         >
           <div
-            className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 h-full transition-all duration-500 ease-out rounded-full relative overflow-hidden"
+            className="bg-blue-700 h-full transition-all duration-500 ease-out"
             style={{ width: `${status.progress}%` }}
           >
-            <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/30 to-white/0 animate-pulse"></div>
           </div>
         </div>
       </div>
@@ -186,13 +184,13 @@ export default function ProcessingStatus({ sessionId, sessionToken, onComplete }
             <div
               key={stage.id}
               className={`
-                flex items-center p-5 rounded-xl border-2 transition-all duration-500 transform
-                ${isActive ? 'border-indigo-500 bg-gradient-to-r from-indigo-50 to-purple-50 scale-105 shadow-lg' : ''}
-                ${isComplete ? 'border-green-500 bg-green-50' : ''}
-                ${isPending ? 'border-gray-200 bg-gray-50 opacity-60' : ''}
+                flex items-center p-4 border-l-4 transition-colors
+                ${isActive ? 'border-blue-700 bg-blue-50' : ''}
+                ${isComplete ? 'border-green-700 bg-green-50' : ''}
+                ${isPending ? 'border-slate-300 bg-slate-50' : ''}
               `}
             >
-              <div className="text-4xl mr-5" aria-hidden="true">{stage.icon}</div>
+              <stage.icon className="w-6 h-6 mr-4 text-slate-600" aria-hidden="true" />
               <div className="flex-1">
                 <p className="font-bold text-gray-900 text-lg">{stage.label}</p>
                 {isActive && (
@@ -211,9 +209,9 @@ export default function ProcessingStatus({ sessionId, sessionToken, onComplete }
       </div>
 
       {/* Footer Info */}
-      <div className="mt-10 p-6 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl border border-indigo-200">
-        <p className="text-sm text-indigo-900 text-center font-medium leading-relaxed">
-          <strong className="text-indigo-700">Multi-Agent System Active:</strong> Four specialized AI agents are analyzing your evidence, 
+      <div className="mt-10 p-5 bg-blue-50 border-l-4 border-blue-700">
+        <p className="text-sm text-slate-700 leading-relaxed">
+          <strong className="text-slate-900">Automated assessment services:</strong> Four specialized analysis services are evaluating evidence,
           mapping controls to NIST 800-53, generating OSCAL artifacts, and creating actionable remediation plans.
         </p>
       </div>
