@@ -33,7 +33,7 @@ _INJECTION_PATTERNS: list[re.Pattern] = [
     # Delimiter hijacking – someone embedding raw prompt-structure markers
     re.compile(r"(?:^|\n)\s*#{3,}", re.MULTILINE),          # ### headers used as delimiters
     re.compile(r"(?:^|\n)\s*={3,}", re.MULTILINE),           # === separators
-    re.compile(r"(?:^|\n)\s*-{3,}", re.MULTILINE),           # --- separators
+    re.compile(r"(?:^|\n)\s*-{4,}", re.MULTILINE),           # ---- separators (exclude YAML ---)
 
     # Direct instruction injection
     re.compile(r"(?:^|\n)\s*(?:system|instruction|context|prompt)\s*:", re.IGNORECASE | re.MULTILINE),
@@ -58,7 +58,7 @@ _INJECTION_PATTERNS: list[re.Pattern] = [
 # Maximum number of characters taken from any single user-supplied field before
 # it is truncated and a warning appended.  This caps the attack surface without
 # completely discarding the content.
-_MAX_USER_CONTENT_CHARS = 4000
+_MAX_USER_CONTENT_CHARS = 16_000
 
 
 class PromptInjectionDefense:

@@ -7,6 +7,8 @@ import ProcessingStatus from '@/components/ProcessingStatus'
 import ResultsDashboard from '@/components/ResultsDashboard'
 import ScopeSelector from '@/components/ScopeSelectorNew'
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+
 interface AssessmentScope {
   baseline: string
   control_families: string[]
@@ -23,6 +25,7 @@ interface ProcessingEstimate {
 
 export default function Home() {
   const [sessionId, setSessionId] = useState<string | null>(null)
+  const [sessionToken, setSessionToken] = useState<string | null>(null)
   const [stage, setStage] = useState<'scope' | 'upload' | 'processing' | 'results'>('scope')
   const [results, setResults] = useState<any>(null)
   const [assessmentScope, setAssessmentScope] = useState<AssessmentScope | null>(null)
@@ -37,8 +40,9 @@ export default function Home() {
     setStage('upload')
   }
 
-  const handleUploadComplete = (id: string) => {
+  const handleUploadComplete = (id: string, token: string) => {
     setSessionId(id)
+    setSessionToken(token)
     setStage('processing')
   }
 
@@ -49,6 +53,7 @@ export default function Home() {
 
   const handleReset = () => {
     setSessionId(null)
+    setSessionToken(null)
     setStage('scope')
     setResults(null)
     setAssessmentScope(null)
@@ -56,34 +61,32 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 w-full flex flex-col">
+    <>
+      <a href="#main-content" className="skip-link">Skip to main content</a>
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-slate-950 w-full flex flex-col">
       {/* Subtle Grid Background */}
       <div className="fixed inset-0 pointer-events-none opacity-[0.02]" style={{
         backgroundImage: 'linear-gradient(rgba(100, 116, 139, 0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(100, 116, 139, 0.5) 1px, transparent 1px)',
         backgroundSize: '50px 50px'
       }}></div>
-      <div className="fixed inset-0 pointer-events-none opacity-5">
-        <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-blue-600 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-cyan-600 rounded-full blur-3xl"></div>
-      </div>
 
       {/* Header */}
       <header className="relative w-full bg-gradient-to-r from-slate-900 via-slate-900 to-blue-950 backdrop-blur-xl border-b border-slate-800 shadow-2xl">
-        <div className="w-full max-w-[1400px] mx-auto px-8 sm:px-12 lg:px-16 py-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-5">
+        <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-12 lg:px-16 py-6">
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-4 sm:gap-5">
               <div className="relative group">
                 <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-600 to-cyan-600 rounded-xl blur opacity-75 group-hover:opacity-100 transition duration-200"></div>
                 <div className="relative bg-gradient-to-br from-blue-600 to-cyan-600 p-3 rounded-xl shadow-xl">
                   <Shield className="w-8 h-8 text-white" />
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-3xl font-bold text-white tracking-tight mb-0.5">TRACE</h1>
                 <p className="text-sm text-slate-300 font-medium">Traceable Risk, Artifact & Control Evaluation</p>
               </div>
             </div>
-            <div className="flex items-center space-x-3 px-5 py-2.5 bg-gradient-to-r from-slate-800/80 to-slate-800/60 rounded-xl border border-slate-700/60 shadow-lg">
+            <div className="flex items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-5 bg-gradient-to-r from-slate-800/80 to-slate-800/60 rounded-xl border border-slate-700/60 shadow-lg">
               <Sparkles className="w-5 h-5 text-cyan-400" />
               <span className="text-sm font-medium text-slate-300">Powered by</span>
               <span className="text-sm font-bold text-white">Google Gemini AI</span>
@@ -93,9 +96,9 @@ export default function Home() {
       </header>
 
       {/* Progress Stepper */}
-      <div className="relative w-full bg-slate-900/60 backdrop-blur-sm border-b border-slate-800/50">
-        <div className="w-full max-w-[1400px] mx-auto px-8 sm:px-12 lg:px-16 py-6">
-          <div className="flex items-center justify-between">
+      <nav className="relative w-full bg-slate-900/60 backdrop-blur-sm border-b border-slate-800/50" aria-label="Assessment progress">
+        <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-12 lg:px-16 py-6">
+          <ol className="flex items-center justify-between">
             {[
               { key: 'scope', label: 'Define Scope', icon: Target, desc: 'Select assessment parameters' },
               { key: 'upload', label: 'Upload SSP', icon: FileText, desc: 'Provide compliance document' },
@@ -106,9 +109,9 @@ export default function Home() {
               const isCurrent = ['scope', 'upload', 'processing', 'results'].indexOf(stage) === index
               
               return (
-                <div key={step.key} className="flex items-center flex-1">
+                <li key={step.key} className="flex items-center flex-1" aria-current={isCurrent ? 'step' : undefined}>
                   <div className="flex flex-col items-center flex-1">
-                    <div className={`relative flex items-center justify-center w-12 h-12 rounded-xl shadow-lg transition-all duration-300 ${
+                    <div className={`relative flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 rounded-xl shadow-lg transition-all duration-300 ${
                       isComplete ? 'bg-gradient-to-br from-green-600 to-emerald-600 shadow-green-500/50' :
                       isCurrent ? 'bg-gradient-to-br from-blue-600 to-cyan-600 shadow-blue-500/50 ring-4 ring-blue-500/20' :
                       'bg-slate-800 border-2 border-slate-700'
@@ -118,10 +121,10 @@ export default function Home() {
                       }`} />
                     </div>
                     <div className="mt-3 text-center">
-                      <div className={`text-sm font-semibold ${
-                        isCurrent ? 'text-white' : isComplete ? 'text-green-400' : 'text-slate-500'
+                      <div className={`text-xs sm:text-sm font-semibold ${
+                        isCurrent ? 'text-white' : isComplete ? 'text-green-400' : 'text-slate-300'
                       }`}>{step.label}</div>
-                      <div className="text-xs text-slate-500 mt-0.5">{step.desc}</div>
+                      <div className="hidden text-xs text-slate-400 mt-0.5 sm:block">{step.desc}</div>
                     </div>
                   </div>
                   {index < arr.length - 1 && (
@@ -129,18 +132,18 @@ export default function Home() {
                       isComplete ? 'bg-gradient-to-r from-green-600 to-emerald-600' : 'bg-slate-800'
                     }`}></div>
                   )}
-                </div>
+                </li>
               )
             })}
-          </div>
+          </ol>
         </div>
-      </div>
+      </nav>
 
       {/* Main Content */}
-      <div className="relative w-full max-w-[1400px] mx-auto px-8 sm:px-12 lg:px-16 py-10 flex-1">
+      <div className="relative w-full max-w-[1400px] mx-auto px-4 sm:px-12 lg:px-16 py-10 flex-1">
         {/* Hero Banner */}
-        <div className="mb-10 bg-gradient-to-br from-slate-900/80 via-slate-900/60 to-blue-950/40 backdrop-blur-md rounded-2xl p-10 border border-slate-800/60 shadow-2xl">
-          <div className="flex items-start space-x-6">
+        <div className="mb-10 bg-gradient-to-br from-slate-900/80 via-slate-900/60 to-blue-950/40 backdrop-blur-md rounded-2xl p-6 sm:p-10 border border-slate-800/60 shadow-2xl">
+          <div className="flex flex-col items-start gap-5 sm:flex-row sm:gap-6">
             <div className="relative group">
               <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-cyan-600 rounded-xl blur-sm opacity-60 group-hover:opacity-80 transition duration-200"></div>
               <div className="relative bg-gradient-to-br from-blue-600/20 to-cyan-600/20 p-5 rounded-xl border border-blue-500/30">
@@ -162,7 +165,7 @@ export default function Home() {
           <div className="space-y-6">
             <ScopeSelector 
               onScopeChange={handleScopeChange}
-              apiBaseUrl="http://localhost:8000"
+              apiBaseUrl={API_URL}
             />
             <div className="flex justify-end">
               <button
@@ -269,9 +272,10 @@ export default function Home() {
         )}
 
         {/* Stage: Processing */}
-        {stage === 'processing' && sessionId && (
+        {stage === 'processing' && sessionId && sessionToken && (
           <ProcessingStatus 
-            sessionId={sessionId} 
+            sessionId={sessionId}
+            sessionToken={sessionToken}
             onComplete={handleProcessingComplete}
           />
         )}
@@ -281,10 +285,12 @@ export default function Home() {
           <ResultsDashboard 
             results={results} 
             sessionId={sessionId!}
+            sessionToken={sessionToken!}
             onReset={handleReset}
           />
         )}
       </div>
-    </main>
+      </main>
+    </>
   )
 }

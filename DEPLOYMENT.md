@@ -6,78 +6,19 @@ Deploy TRACE to production environments.
 
 ### Option 1: Google Cloud Run (Recommended)
 
-#### Prerequisites
-- Google Cloud Project
-- gcloud CLI installed
-- Docker installed
+The repository includes an automated deployment for two Cloud Run services,
+Cloud Build, Artifact Registry, and Secret Manager. See
+[`deploy/gcp/README.md`](deploy/gcp/README.md) for prerequisites and operational
+details.
 
-#### Backend Deployment
-
-1. **Build and push container:**
 ```bash
-cd backend
-
-# Set your project ID
-export PROJECT_ID=your-gcp-project-id
-export REGION=us-central1
-
-# Build the image
-gcloud builds submit --tag gcr.io/$PROJECT_ID/trace-backend
-
-# Or build locally and push
-docker build -t gcr.io/$PROJECT_ID/trace-backend .
-docker push gcr.io/$PROJECT_ID/trace-backend
+chmod +x deploy/gcp/deploy.sh
+PROJECT_ID=your-gcp-project-id REGION=us-central1 ./deploy/gcp/deploy.sh
 ```
 
-2. **Deploy to Cloud Run:**
-```bash
-gcloud run deploy trace-backend \
-  --image gcr.io/$PROJECT_ID/trace-backend \
-  --platform managed \
-  --region $REGION \
-  --allow-unauthenticated \
-  --set-env-vars GOOGLE_AI_API_KEY=your_api_key \
-  --set-env-vars DATABASE_URL=your_database_url \
-  --set-env-vars REDIS_URL=your_redis_url \
-  --memory 2Gi \
-  --timeout 300s
-```
-
-3. **Note the service URL** (e.g., `https://trace-backend-xxx.run.app`)
-
-#### Frontend Deployment
-
-1. **Update environment:**
-```bash
-cd frontend
-
-# Create production .env
-echo "NEXT_PUBLIC_API_URL=https://your-backend-url.run.app" > .env.production
-```
-
-2. **Deploy to Vercel (easiest):**
-```bash
-# Install Vercel CLI
-npm install -g vercel
-
-# Deploy
-vercel --prod
-```
-
-Or **deploy to Cloud Run:**
-```bash
-# Build the image
-docker build -t gcr.io/$PROJECT_ID/trace-frontend .
-docker push gcr.io/$PROJECT_ID/trace-frontend
-
-# Deploy
-gcloud run deploy trace-frontend \
-  --image gcr.io/$PROJECT_ID/trace-frontend \
-  --platform managed \
-  --region $REGION \
-  --allow-unauthenticated \
-  --set-env-vars NEXT_PUBLIC_API_URL=https://trace-backend-xxx.run.app
-```
+The backend is intentionally limited to one instance because analysis state is
+currently held in memory. Move that state to Redis before enabling horizontal
+backend scaling.
 
 ### Option 2: AWS (ECS + Fargate)
 

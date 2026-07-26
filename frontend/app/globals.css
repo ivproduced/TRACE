@@ -34,6 +34,30 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  :focus-visible {
+    outline: 3px solid #22d3ee;
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.skip-link {
+  @apply fixed left-4 top-4 z-50 -translate-y-24 bg-white px-4 py-3 font-semibold text-slate-950 shadow-lg;
+}
+
+.skip-link:focus {
+  @apply translate-y-0;
 }
 /* Custom Scrollbar */
 .custom-scrollbar::-webkit-scrollbar {

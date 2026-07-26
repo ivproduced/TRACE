@@ -156,7 +156,7 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
   // Update estimate whenever scope changes
   useEffect(() => {
     const getEstimate = async () => {
-      if (selectedFamilies.length === 0 && !predefinedScope) {
+      if (workflowMode === 'custom' && selectedFamilies.length === 0 && !predefinedScope) {
         setEstimate(null)
         return
       }
@@ -186,7 +186,7 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
     }
 
     getEstimate()
-  }, [baseline, selectedFamilies, selectedControls, assessmentMode, predefinedScope, apiBaseUrl])
+  }, [workflowMode, baseline, selectedFamilies, selectedControls, assessmentMode, predefinedScope, apiBaseUrl])
 
   // Notify parent of scope changes
   useEffect(() => {
@@ -366,8 +366,9 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
   return (
     <div className="space-y-6">
       {/* Workflow Mode Selector */}
-      <div className="flex items-center justify-center gap-4 p-6 bg-gradient-to-r from-slate-900/80 to-blue-950/40 rounded-2xl border border-slate-800/60">
+      <div className="flex flex-col items-stretch justify-center gap-4 p-4 sm:flex-row sm:items-center sm:p-6 bg-gradient-to-r from-slate-900/80 to-blue-950/40 rounded-2xl border border-slate-800/60">
         <button
+          aria-pressed={workflowMode === 'custom'}
           onClick={() => {
             setWorkflowMode('custom')
             setBaseline('all') // Custom mode uses full catalog
@@ -386,11 +387,12 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
             <p className="text-sm text-slate-400">Select specific control families for your needs</p>
           </div>
           {workflowMode === 'custom' && (
-            <Badge className="text-xs font-bold text-cyan-600 bg-cyan-100 px-3 py-1 border-0">Active</Badge>
+            <Badge className="text-xs font-bold text-cyan-800 bg-cyan-100 px-3 py-1 border-0">Active</Badge>
           )}
         </button>
         
         <button
+          aria-pressed={workflowMode === 'template'}
           onClick={() => {
             setWorkflowMode('template')
             setBaseline('moderate') // Template mode uses selected baseline
@@ -409,7 +411,7 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
             <p className="text-sm text-slate-400">Start with predefined baseline (Low/Moderate/High)</p>
           </div>
           {workflowMode === 'template' && (
-            <Badge className="text-xs font-bold text-blue-600 bg-blue-100 px-3 py-1 border-0">Active</Badge>
+            <Badge className="text-xs font-bold text-blue-800 bg-blue-100 px-3 py-1 border-0">Active</Badge>
           )}
         </button>
       </div>
@@ -422,7 +424,7 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
           {workflowMode === 'custom' && (
             <Card className="bg-gradient-to-br from-slate-900/90 to-slate-900/70 border-slate-700/60 shadow-2xl overflow-hidden">
               <CardHeader className="bg-gradient-to-r from-cyan-950/60 to-blue-950/50 border-b border-slate-800/50 pb-5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-4">
                     <div className="relative group">
                       <div className="absolute -inset-0.5 bg-gradient-to-r from-cyan-600 to-blue-600 rounded-lg blur opacity-60 group-hover:opacity-80 transition"></div>
@@ -435,7 +437,7 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
                       <CardDescription className="text-slate-400">Select specific controls or entire families for your assessment</CardDescription>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     {selectedControls.length > 0 ? (
                       <Badge variant="outline" className="bg-cyan-500/10 text-cyan-300 border-cyan-500/40 font-mono text-sm px-3 py-1">
                         {selectedControls.length} specific controls
@@ -475,6 +477,9 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
                         <div className="flex items-center gap-3 p-4">
                           <button
                             onClick={() => toggleFamilyExpand(family.code)}
+                            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${family.name} controls`}
+                            aria-expanded={isExpanded}
+                            aria-controls={`controls-${family.code}`}
                             className="text-slate-400 hover:text-slate-200 transition-colors"
                           >
                             {isExpanded ? (
@@ -520,7 +525,7 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
                         
                         {/* Expanded Controls List */}
                         {isExpanded && family.controls && family.controls.length > 0 && (
-                          <div className="border-t border-slate-700/50 bg-slate-900/40 px-4 py-3">
+                          <div id={`controls-${family.code}`} className="border-t border-slate-700/50 bg-slate-900/40 px-4 py-3">
                             <div className="space-y-2 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
                               {family.controls.map((control) => {
                                 const isSelected = selectedControls.includes(control.id)
@@ -590,7 +595,7 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
             </div>
           </CardHeader>
           <CardContent className="pt-8 pb-8 px-8">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {[
                 { value: 'low', label: 'Low Impact', controls: 139, desc: 'Basic security requirements', gradient: 'from-emerald-500/20 to-green-500/20', border: 'emerald-500', icon: CheckCircle2 },
                 { value: 'moderate', label: 'Moderate Impact', controls: 188, desc: 'Standard enterprise security', gradient: 'from-blue-500/20 to-cyan-500/20', border: 'blue-500', icon: Shield, recommended: true },
@@ -599,6 +604,7 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
               ].map((option) => (
                 <button
                   key={option.value}
+                  aria-pressed={baseline === option.value}
                   onClick={() => setBaseline(option.value)}
                   className={`relative group p-6 rounded-xl border-2 transition-all duration-200 text-left ${
                     baseline === option.value
@@ -609,7 +615,7 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
                   <div className="flex items-start justify-between mb-3">
                     <option.icon className={`h-5 w-5 ${baseline === option.value ? 'text-white' : 'text-slate-500'}`} />
                     {option.recommended && (
-                      <Badge className="text-xs font-bold text-blue-600 bg-blue-100 px-2.5 py-1 border-0 shadow-sm">
+                      <Badge className="text-xs font-bold text-blue-800 bg-blue-100 px-2.5 py-1 border-0 shadow-sm">
                         Recommended
                       </Badge>
                     )}
@@ -650,10 +656,11 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
               </div>
             </CardHeader>
             <CardContent className="pt-8 pb-8 px-8">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {Object.entries(predefinedScopes).map(([scopeId, scope]) => (
                   <button
                     key={scopeId}
+                    aria-pressed={predefinedScope === scopeId}
                     onClick={() => handlePredefinedScopeClick(scopeId)}
                     className={`relative group p-5 rounded-xl border-2 transition-all duration-200 text-left ${
                       predefinedScope === scopeId
@@ -724,7 +731,7 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
             </div>
           </CardHeader>
           <CardContent className="pt-8 pb-8 px-8">
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {[
                 { value: 'quick', label: 'Quick Scan', desc: 'Fast validation', time: '~5 min', icon: Zap, gradient: 'from-amber-500/20 to-yellow-500/20', border: 'amber-500' },
                 { value: 'smart', label: 'Smart Analysis', desc: 'Balanced review', time: '~15 min', icon: Brain, gradient: 'from-blue-500/20 to-cyan-500/20', border: 'blue-500', recommended: true },
@@ -732,6 +739,7 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
               ].map((mode) => (
                 <button
                   key={mode.value}
+                  aria-pressed={assessmentMode === mode.value}
                   onClick={() => setAssessmentMode(mode.value)}
                   className={`relative p-5 rounded-xl border-2 transition-all duration-200 ${
                     assessmentMode === mode.value
@@ -745,7 +753,7 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
                       {mode.label}
                     </h4>
                     {mode.recommended && (
-                      <Badge className="text-xs font-bold text-blue-600 bg-blue-100 px-2 py-0.5 mb-2 border-0">Rec</Badge>
+                      <Badge className="text-xs font-bold text-blue-800 bg-blue-100 px-2 py-0.5 mb-2 border-0">Rec</Badge>
                     )}
                     <p className="text-xs text-slate-500 mb-2">{mode.desc}</p>
                     <Badge variant="outline" className={`text-xs font-mono ${

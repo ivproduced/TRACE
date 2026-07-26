@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     
     # Google Gemini API
     google_ai_api_key: str
-    gemini_model: str = "gemini-3-pro-preview"
+    gemini_model: str = "gemini-2.5-pro"
     
     # Database
     database_url: str

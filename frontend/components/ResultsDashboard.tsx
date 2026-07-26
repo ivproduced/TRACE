@@ -6,18 +6,45 @@ import axios from 'axios'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
+type ResultTab = 'overview' | 'nist-validation' | 'gaps' | 'oscal' | 'remediation'
+
+const RESULT_TABS: Array<{ id: ResultTab; label: string; Icon: typeof FolderOpen }> = [
+  { id: 'overview', label: 'Overview', Icon: FolderOpen },
+  { id: 'nist-validation', label: 'NIST Validation', Icon: CheckCircle },
+  { id: 'gaps', label: 'Gaps & Risks', Icon: AlertCircle },
+  { id: 'oscal', label: 'OSCAL Artifacts', Icon: FileCode },
+  { id: 'remediation', label: 'Remediation', Icon: Wrench },
+]
+
 interface ResultsDashboardProps {
   results: any
   sessionId: string
+  sessionToken: string
   onReset: () => void
 }
 
-export default function ResultsDashboard({ results, sessionId, onReset }: ResultsDashboardProps) {
-  const [activeTab, setActiveTab] = useState<'overview' | 'nist-validation' | 'gaps' | 'oscal' | 'remediation'>('overview')
+export default function ResultsDashboard({ results, sessionId, sessionToken, onReset }: ResultsDashboardProps) {
+  const [activeTab, setActiveTab] = useState<ResultTab>('overview')
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex = index
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % RESULT_TABS.length
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + RESULT_TABS.length) % RESULT_TABS.length
+    else if (event.key === 'Home') nextIndex = 0
+    else if (event.key === 'End') nextIndex = RESULT_TABS.length - 1
+    else return
+
+    event.preventDefault()
+    const nextTab = RESULT_TABS[nextIndex]
+    setActiveTab(nextTab.id)
+    document.getElementById(`${nextTab.id}-tab`)?.focus()
+  }
 
   const handleDownloadOSCAL = async () => {
     try {
-      const response = await axios.get(`${API_URL}/api/results/${sessionId}/oscal`)
+      const response = await axios.get(`${API_URL}/api/results/${sessionId}/oscal`, {
+        headers: { 'X-Session-Token': sessionToken }
+      })
       const blob = new Blob([JSON.stringify(response.data, null, 2)], { type: 'application/json' })
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -146,20 +173,20 @@ export default function ResultsDashboard({ results, sessionId, onReset }: Result
       <div className="glass-effect rounded-2xl shadow-2xl border border-white/30">
         {/* Tabs */}
         <div className="border-b border-white/20 bg-white/5">
-          <nav className="flex space-x-1 px-8" aria-label="Tabs">
-            {[
-              { id: 'overview', label: 'Overview', Icon: FolderOpen },
-              { id: 'nist-validation', label: 'NIST Validation', Icon: CheckCircle },
-              { id: 'gaps', label: 'Gaps & Risks', Icon: AlertCircle },
-              { id: 'oscal', label: 'OSCAL Artifacts', Icon: FileCode },
-              { id: 'remediation', label: 'Remediation', Icon: Wrench },
-            ].map(tab => {
+          <div className="flex space-x-1 px-8 overflow-x-auto" role="tablist" aria-label="Analysis results">
+            {RESULT_TABS.map((tab, index) => {
               const isActive = activeTab === tab.id
               const Icon = tab.Icon
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id as any)}
+                  id={`${tab.id}-tab`}
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-controls="results-tabpanel"
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => setActiveTab(tab.id)}
+                  onKeyDown={(event) => handleTabKeyDown(event, index)}
                   className={`
                     py-4 px-4 border-b-2 font-medium text-sm transition-all duration-200 flex items-center space-x-2
                     ${isActive
@@ -177,11 +204,17 @@ export default function ResultsDashboard({ results, sessionId, onReset }: Result
                 </button>
               )
             })}
-          </nav>
+          </div>
         </div>
 
         {/* Tab Content */}
-        <div className="p-8 bg-gradient-to-br from-slate-900/50 to-slate-800/30 backdrop-blur-sm">
+        <div
+          id="results-tabpanel"
+          role="tabpanel"
+          aria-labelledby={`${activeTab}-tab`}
+          tabIndex={0}
+          className="p-8 bg-gradient-to-br from-slate-900/50 to-slate-800/30 backdrop-blur-sm"
+        >
           {/* Overview Tab */}
           {activeTab === 'overview' && (
             <div className="space-y-6">

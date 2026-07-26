@@ -8,6 +8,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
 interface ProcessingStatusProps {
   sessionId: string
+  sessionToken: string
   onComplete: (results: any) => void
 }
 
@@ -20,7 +21,7 @@ interface Status {
   error?: string
 }
 
-export default function ProcessingStatus({ sessionId, onComplete }: ProcessingStatusProps) {
+export default function ProcessingStatus({ sessionId, sessionToken, onComplete }: ProcessingStatusProps) {
   const [status, setStatus] = useState<Status | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -38,7 +39,10 @@ export default function ProcessingStatus({ sessionId, onComplete }: ProcessingSt
 
     const pollStatus = async () => {
       try {
-        const response = await axios.get(`${API_URL}/api/status/${sessionId}`)
+        const requestConfig = {
+          headers: { 'X-Session-Token': sessionToken }
+        }
+        const response = await axios.get(`${API_URL}/api/status/${sessionId}`, requestConfig)
         const statusData = response.data
 
         setStatus(statusData)
@@ -47,7 +51,7 @@ export default function ProcessingStatus({ sessionId, onComplete }: ProcessingSt
         if (statusData.stage === 'complete') {
           clearInterval(interval)
           // Fetch results
-          const resultsResponse = await axios.get(`${API_URL}/api/results/${sessionId}`)
+          const resultsResponse = await axios.get(`${API_URL}/api/results/${sessionId}`, requestConfig)
           onComplete(resultsResponse.data)
         } else if (statusData.stage === 'error') {
           clearInterval(interval)
@@ -75,7 +79,7 @@ export default function ProcessingStatus({ sessionId, onComplete }: ProcessingSt
     return () => {
       if (interval) clearInterval(interval)
     }
-  }, [sessionId, onComplete])
+  }, [sessionId, sessionToken, onComplete])
 
   if (error) {
     return (
@@ -132,7 +136,7 @@ export default function ProcessingStatus({ sessionId, onComplete }: ProcessingSt
   const currentStageIndex = stages.findIndex(s => s.id === status.stage)
 
   return (
-    <div className="glass-effect rounded-2xl shadow-2xl border border-white/30 p-10">
+    <div className="glass-effect rounded-2xl shadow-2xl border border-white/30 p-10" aria-busy="true">
       {/* Header */}
       <div className="text-center mb-10">
         <div className="relative inline-block mb-6">
@@ -142,18 +146,26 @@ export default function ProcessingStatus({ sessionId, onComplete }: ProcessingSt
         <h2 className="text-3xl font-black gradient-text mb-3">
           AI Agents Processing Your Documents
         </h2>
-        <p className="text-gray-700 text-lg">{status.message}</p>
+        <p className="text-slate-200 text-lg" role="status" aria-live="polite">{status.message}</p>
       </div>
 
       {/* Progress Bar */}
       <div className="mb-10">
         <div className="flex justify-between items-center mb-3">
-          <span className="text-sm font-bold text-gray-800">Overall Progress</span>
+          <span className="text-sm font-bold text-white">Overall Progress</span>
           <span className="text-lg font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">
             {status.progress}%
           </span>
         </div>
-        <div className="w-full bg-gray-200 rounded-full h-4 overflow-hidden shadow-inner">
+        <div
+          className="w-full bg-gray-200 rounded-full h-4 overflow-hidden shadow-inner"
+          role="progressbar"
+          aria-label="Analysis progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={status.progress}
+          aria-valuetext={`${status.progress}% complete: ${status.current_step}`}
+        >
           <div
             className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 h-full transition-all duration-500 ease-out rounded-full relative overflow-hidden"
             style={{ width: `${status.progress}%` }}
@@ -180,7 +192,7 @@ export default function ProcessingStatus({ sessionId, onComplete }: ProcessingSt
                 ${isPending ? 'border-gray-200 bg-gray-50 opacity-60' : ''}
               `}
             >
-              <div className="text-4xl mr-5">{stage.icon}</div>
+              <div className="text-4xl mr-5" aria-hidden="true">{stage.icon}</div>
               <div className="flex-1">
                 <p className="font-bold text-gray-900 text-lg">{stage.label}</p>
                 {isActive && (

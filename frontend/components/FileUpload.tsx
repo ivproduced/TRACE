@@ -15,7 +15,7 @@ interface AssessmentScope {
 }
 
 interface FileUploadProps {
-  onUploadComplete: (sessionId: string) => void
+  onUploadComplete: (sessionId: string, sessionToken: string) => void
   assessmentScope?: AssessmentScope | null
 }
 
@@ -77,7 +77,7 @@ export default function FileUpload({ onUploadComplete, assessmentScope }: FileUp
         }
       })
 
-      onUploadComplete(response.data.session_id)
+      onUploadComplete(response.data.session_id, response.data.session_token)
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Upload failed. Please try again.')
       setUploading(false)
@@ -99,7 +99,7 @@ export default function FileUpload({ onUploadComplete, assessmentScope }: FileUp
           }
         `}
       >
-        <input {...getInputProps()} />
+        <input {...getInputProps({ 'aria-label': 'Upload evidence files' })} />
         <div className="relative inline-block mb-8">
           <div className="absolute inset-0 bg-gradient-to-r from-purple-500 via-blue-500 to-indigo-500 rounded-full blur-2xl opacity-60 animate-pulse"></div>
           <Upload className="relative w-24 h-24 mx-auto text-purple-300" />
@@ -147,7 +147,8 @@ export default function FileUpload({ onUploadComplete, assessmentScope }: FileUp
                 <button
                   onClick={() => removeFile(index)}
                   disabled={uploading}
-                  className="p-1.5 hover:bg-red-500/10 rounded transition-colors disabled:opacity-50 group"
+                  aria-label={`Remove ${file.name}`}
+                  className="flex h-11 w-11 items-center justify-center hover:bg-red-500/10 rounded transition-colors disabled:opacity-50 group"
                 >
                   <X className="w-4 h-4 text-slate-400 group-hover:text-red-400" />
                 </button>
@@ -159,7 +160,7 @@ export default function FileUpload({ onUploadComplete, assessmentScope }: FileUp
 
       {/* Error Message */}
       {error && (
-        <div className="bg-red-50 border-2 border-red-200 rounded-xl p-5 shadow-lg">
+        <div role="alert" className="bg-red-50 border-2 border-red-200 rounded-xl p-5 shadow-lg">
           <div className="flex items-start">
             <div className="bg-red-100 p-2 rounded-lg mr-3">
               <AlertCircle className="w-5 h-5 text-red-600" />

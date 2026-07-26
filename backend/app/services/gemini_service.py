@@ -673,7 +673,7 @@ Filename: {safe_filename}
                 content_summary=LLMOutputValidator.cap_string(
                     self._extract_summary(analysis), "summary"
                 ),
-                extracted_text=safe_text[:500],
+                extracted_text=safe_text[:4000],
                 metadata=file_data.get('metadata', {}),
                 controls_mentioned=merged_controls,
                 confidence_score=0.85
@@ -705,10 +705,12 @@ Filename: {safe_filename}
         for idx, art in enumerate(evidence_artifacts):
             safe_fn, _ = PromptInjectionDefense.sanitize(art.filename, "filename")
             safe_summary, _ = PromptInjectionDefense.sanitize(art.content_summary, "summary")
+            safe_excerpt, _ = PromptInjectionDefense.sanitize(art.extracted_text or "", "evidence_excerpt")
             evidence_lines.append(
                 f"Evidence {idx+1}: {safe_fn}\n"
                 f"Type: {art.file_type}\n"
                 f"Summary: {PromptInjectionDefense.wrap(safe_summary, 'summary')}\n"
+                f"Extracted evidence: {PromptInjectionDefense.wrap(safe_excerpt, 'evidence_excerpt')}\n"
                 f"Controls mentioned: {', '.join(art.controls_mentioned)}"
             )
         evidence_summary = "\n\n".join(evidence_lines)
