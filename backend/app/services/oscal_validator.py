@@ -6,12 +6,15 @@ against the official OSCAL 1.2.0 schemas.
 """
 
 import json
+import logging
 import tempfile
 import subprocess
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 from pydantic import BaseModel
 from enum import Enum
+
+logger = logging.getLogger("trace.oscal_validator")
 
 
 class OSCALDocumentType(str, Enum):
@@ -69,7 +72,8 @@ class OSCALValidatorService:
             )
             return result.returncode == 0
         except (subprocess.TimeoutExpired, FileNotFoundError):
-            print("Warning: OSCAL-CLI not found. Validation will use basic JSON schema checks.")
+            # OSCAL-CLI is an optional external dependency; fall back to basic JSON checks if missing.
+            logger.warning("OSCAL-CLI not found. Validation will use basic JSON schema checks.")
             return False
     
     async def validate_document(
@@ -191,6 +195,7 @@ class OSCALValidatorService:
     ) -> List[ValidationMessage]:
         """Validate document using OSCAL-CLI"""
         messages = []
+        temp_path: Optional[str] = None
         
         try:
             # Write document to temporary file
@@ -226,9 +231,6 @@ class OSCALValidatorService:
                     message="OSCAL-CLI validation passed"
                 ))
             
-            # Clean up temp file
-            Path(temp_path).unlink(missing_ok=True)
-            
         except subprocess.TimeoutExpired:
             messages.append(ValidationMessage(
                 severity=ValidationSeverity.ERROR,
@@ -239,6 +241,9 @@ class OSCALValidatorService:
                 severity=ValidationSeverity.ERROR,
                 message=f"OSCAL-CLI validation error: {str(e)}"
             ))
+        finally:
+            if temp_path:
+                Path(temp_path).unlink(missing_ok=True)
         
         return messages
     
@@ -251,8 +256,11 @@ class OSCALValidatorService:
         messages = []
         
         messages.append(ValidationMessage(
-            severity=ValidationSeverity.INFO,
-            message="Using basic JSON schema validation (OSCAL-CLI not available)"
+            severity=ValidationSeverity.ERROR,
+            message=(
+                "OSCAL-CLI is unavailable; schema validation could not be performed. "
+                "The document must not be treated as OSCAL-validated."
+            )
         ))
         
         # Additional basic checks can be added here

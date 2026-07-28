@@ -35,6 +35,10 @@ services:
       - backend
     command: npm run dev
 
+  # NOTE: Postgres and Redis are provisioned for future scalability work but are
+  # not currently used by the backend (session/result state is in-memory - see
+  # `processing_sessions` in app/main.py). They are kept running here only so
+  # `DATABASE_URL`/`REDIS_URL` are satisfied; no app code reads or writes to them yet.
   db:
     image: postgres:16-alpine
     environment:

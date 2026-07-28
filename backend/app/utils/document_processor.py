@@ -1,3 +1,9 @@
+"""
+Extracts text/metadata from uploaded evidence files (PDF, DOCX, images,
+JSON/YAML configs, and plain text) so it can be handed to GeminiService for
+analysis. Includes input-hardening guards (size caps, YAML-bomb / zip-bomb
+protection) since these files come directly from untrusted users.
+"""
 import io
 import PyPDF2
 import pdfplumber
@@ -6,6 +12,7 @@ from PIL import Image
 import yaml
 import json
 import logging
+import zipfile
 from typing import Dict, Any, Optional
 from pathlib import Path
 
@@ -26,6 +33,11 @@ _MAX_YAML_DEPTH = 10
 
 # Maximum number of top-level keys in a parsed config to prevent enumeration attacks.
 _MAX_CONFIG_KEYS = 500
+
+_MAX_DOCX_ENTRIES = 10_000
+_MAX_DOCX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024
+_MAX_DOCX_COMPRESSION_RATIO = 100
+_MAX_IMAGE_PIXELS = 25_000_000
 
 
 def _check_yaml_depth(obj: Any, depth: int = 0) -> None:
@@ -81,6 +93,8 @@ class DocumentProcessor:
                     "type":     EvidenceType.PDF_DOCUMENT,
                 }
         except Exception:
+            # pdfplumber failed (e.g. malformed/encrypted PDF) — fall back to PyPDF2's
+            # simpler extractor before giving up entirely.
             try:
                 pdf_reader = PyPDF2.PdfReader(io.BytesIO(file_content))
                 text = ""
@@ -103,6 +117,19 @@ class DocumentProcessor:
     def process_docx(file_content: bytes, filename: str) -> Dict[str, Any]:
         """Extract text from Word documents"""
         try:
+            with zipfile.ZipFile(io.BytesIO(file_content)) as archive:
+                entries = archive.infolist()
+                if len(entries) > _MAX_DOCX_ENTRIES:
+                    raise ValueError("DOCX archive contains too many entries")
+                total_uncompressed = sum(entry.file_size for entry in entries)
+                if total_uncompressed > _MAX_DOCX_UNCOMPRESSED_BYTES:
+                    raise ValueError("DOCX archive expands beyond the allowed size")
+                for entry in entries:
+                    if entry.compress_size == 0:
+                        continue
+                    if entry.file_size / entry.compress_size > _MAX_DOCX_COMPRESSION_RATIO:
+                        raise ValueError("DOCX archive has a suspicious compression ratio")
+
             doc = Document(io.BytesIO(file_content))
             
             # Extract text from paragraphs
@@ -114,6 +141,8 @@ class DocumentProcessor:
                 for row in table.rows:
                     row_text = " | ".join([cell.text for cell in row.cells])
                     table_text.append(row_text)
+
+            combined_text = "\n".join([text, *table_text])[:_MAX_EXTRACTED_CHARS]
             
             metadata = {
                 "num_paragraphs": len(doc.paragraphs),
@@ -122,7 +151,7 @@ class DocumentProcessor:
             }
             
             return {
-                "text": text,
+                "text": combined_text,
                 "metadata": metadata,
                 "tables": table_text,
                 "type": EvidenceType.WORD_DOCUMENT
@@ -138,6 +167,9 @@ class DocumentProcessor:
             
             # Detect if it's likely a diagram or screenshot
             width, height = image.size
+            if width * height > _MAX_IMAGE_PIXELS:
+                raise ValueError("Image dimensions exceed the allowed pixel count")
+            image.verify()
             is_diagram = any(keyword in filename.lower() 
                            for keyword in ["diagram", "architecture", "network", "topology"])
             

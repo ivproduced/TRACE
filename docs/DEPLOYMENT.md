@@ -375,4 +375,4 @@ Set up alerts for:
 
 ---
 
-For questions or issues, refer to [QUICKSTART.md](QUICKSTART.md) or [TESTING.md](TESTING.md).
+For questions or issues, refer to [QUICKSTART.md](../QUICKSTART.md) or [TESTING.md](TESTING.md).

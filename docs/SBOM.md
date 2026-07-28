@@ -13,10 +13,10 @@
 
 **Name:** TRACE (Traceable Risk, Artifact & Control Evaluation)  
 **Version:** 0.1.0  
-**Description:** Multi-agent compliance automation system using Google Gemini 3 Pro Preview for NIST 800-53 control mapping and OSCAL artifact generation  
+**Description:** Multi-agent compliance automation system using Google Gemini 2.5 Pro for NIST 800-53 control mapping and OSCAL artifact generation
 **Repository:** Public  
 **Architecture:** 5-agent system (Evidence Analyzer, Control Mapper, OSCAL Generator, NIST Validator, Remediation Planner)  
-**AI Model:** Google Gemini 3 Pro Preview  
+**AI Model:** Google Gemini 2.5 Pro
 **Python Version:** 3.13+  
 **Node.js Version:** 20+
 
@@ -37,7 +37,7 @@
 
 | Component | Version | License | Purpose | Source |
 |-----------|---------|---------|---------|--------|
-| google-generativeai | 0.8.3 | Apache-2.0 | Google Gemini 3 Pro Preview API client | PyPI |
+| google-genai | 1.16.1 | Apache-2.0 | Google Gemini API client | PyPI |
 
 ### 2.3 Document Processing
 
@@ -183,7 +183,7 @@
 
 | Service | Purpose | Authentication | Endpoint |
 |---------|---------|----------------|----------|
-| Google Gemini API | AI-powered document analysis using Gemini 3 Pro Preview | API Key | generativelanguage.googleapis.com |
+| Google Gemini API | AI-assisted document analysis using Gemini 2.5 Pro | API Key | generativelanguage.googleapis.com |
 | NIST National Vulnerability Database | NIST 800-53 Rev 5 catalog access | Public | nvd.nist.gov |
 
 ---
@@ -195,7 +195,7 @@
 | License | Count | Components |
 |---------|-------|------------|
 | MIT | 15 | fastapi, pydantic, pydantic-settings, pdfplumber, python-docx, PyYAML, sqlalchemy, redis, python-jose, python-dotenv, httpx, aiofiles |
-| Apache-2.0 | 3 | google-generativeai, python-multipart, aiofiles |
+| Apache-2.0 | 3 | google-genai, python-multipart, aiofiles |
 | BSD-3-Clause | 3 | uvicorn, PyPDF2, celery |
 | BSD-2-Clause | 1 | passlib |
 | LGPL-3.0 | 1 | psycopg2-binary |

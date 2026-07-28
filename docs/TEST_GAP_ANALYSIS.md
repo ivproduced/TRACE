@@ -204,7 +204,7 @@ def test_code_uses_risk_level():
 
 ```python
 # ✅ Good - Mock external API, test internal logic
-with patch('gemini_service.genai.GenerativeModel'):
+with patch('gemini_service.genai.Client'):
     service = GeminiService()
     result = await service.map_controls_and_gaps(evidence)
     

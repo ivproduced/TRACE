@@ -6,10 +6,13 @@ providing search, lookup, and validation capabilities for compliance analysis.
 """
 
 import json
+import logging
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 from functools import lru_cache
 from pydantic import BaseModel
+
+logger = logging.getLogger("trace.nist_catalog_service")
 
 
 class AssessmentMethod(BaseModel):
@@ -91,7 +94,8 @@ class NISTCatalogService:
         if not self.catalog_path.exists():
             raise FileNotFoundError(f"NIST catalog not found at {self.catalog_path}")
         
-        print(f"Loading NIST 800-53 Rev 5 catalog from {self.catalog_path}")
+        # Load the raw OSCAL catalog JSON from disk (large file, parsed once and cached).
+        logger.info("Loading NIST 800-53 Rev 5 catalog from %s", self.catalog_path)
         
         with open(self.catalog_path, 'r', encoding='utf-8') as f:
             self._catalog_data = json.load(f)
@@ -122,7 +126,7 @@ class NISTCatalogService:
             self._families[family_id] = family
         
         self._loaded = True
-        print(f"Loaded {len(self._controls)} controls from {len(self._families)} families")
+        logger.info("Loaded %d controls from %d families", len(self._controls), len(self._families))
     
     def _parse_control(self, control_data: Dict, family_id: str) -> Optional[NISTControl]:
         """Parse a single control from the OSCAL JSON structure"""
@@ -180,7 +184,8 @@ class NISTCatalogService:
             return control
             
         except Exception as e:
-            print(f"Error parsing control: {e}")
+            # Skip malformed control entries rather than failing the entire catalog load.
+            logger.warning("Error parsing control: %s", e)
             return None
     
     def _parse_enhancement(self, enhancement_data: Dict) -> Optional[ControlEnhancement]:
@@ -213,7 +218,8 @@ class NISTCatalogService:
                 related_controls=related_controls
             )
         except Exception as e:
-            print(f"Error parsing enhancement: {e}")
+            # Skip malformed enhancement entries rather than failing the parent control.
+            logger.warning("Error parsing enhancement: %s", e)
             return None
     
     def _extract_statement(self, control_data: Dict) -> str:

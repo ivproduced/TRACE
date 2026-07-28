@@ -21,6 +21,12 @@ interface Status {
   error?: string
 }
 
+/**
+ * Polls the backend for real-time pipeline progress (uploading -> analyzing
+ * -> mapping -> generating -> validating -> planning -> complete) and
+ * renders a step-by-step progress UI. Once the session reaches the
+ * "complete" stage it fetches the final results and calls `onComplete`.
+ */
 export default function ProcessingStatus({ sessionId, sessionToken, onComplete }: ProcessingStatusProps) {
   const [status, setStatus] = useState<Status | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -38,6 +44,8 @@ export default function ProcessingStatus({ sessionId, sessionToken, onComplete }
     })
 
     const pollStatus = async () => {
+      // Fetch the latest stage/progress for this session; on completion, fetch
+      // and hand off the final results, otherwise keep polling every second.
       try {
         const requestConfig = {
           headers: { 'X-Session-Token': sessionToken }

@@ -9,10 +9,17 @@ TRACE Backend API Reference
 
 ## Authentication
 
-Currently, the API does not require authentication. For production deployments, consider implementing:
-- API keys
-- OAuth 2.0
-- JWT tokens
+Authentication is layered by operation:
+
+- The Next.js application requires a signed frontend session before protected
+  pages are rendered.
+- `POST /api/analyze` requires `X-Analysis-Key` in production, or whenever
+  `ANALYSIS_API_KEY` is configured.
+- Analysis creation returns a random `session_token`. Supply it as
+  `X-Session-Token` when reading status or results, downloading OSCAL, or
+  deleting that session.
+- Catalog, scope-estimation, and health endpoints remain public. Apply an API
+  gateway or service-level identity policy if the backend itself must be private.
 
 ## Endpoints
 
@@ -55,22 +62,25 @@ Upload and analyze compliance evidence documents.
 
 **Request:**
 - Content-Type: `multipart/form-data`
+- Header: `X-Analysis-Key` (required in production)
 - Body: Multiple files with field name `files`
 
 **Accepted File Types:**
 - PDF (`.pdf`)
 - Word Documents (`.docx`)
-- Images (`.png`, `.jpg`, `.jpeg`)
 - Configuration files (`.json`, `.yaml`, `.yml`)
-- Text files (`.txt`)
+- Text files (`.txt`, `.md`)
 
-**Max File Size:** 50MB per file
+Raw image processing is disabled by default because images cannot pass through
+the local text DLP redactor before external model processing.
+
+**Upload Limits:** 50MB per file and 100MB combined per request
 
 **Example Request (curl):**
 ```bash
 curl -X POST http://localhost:8000/api/analyze \
+  -H "X-Analysis-Key: ${TRACE_ANALYSIS_KEY}" \
   -F "files=@security-policy.pdf" \
-  -F "files=@screenshot.png" \
   -F "files=@config.json"
 ```
 
@@ -78,6 +88,7 @@ curl -X POST http://localhost:8000/api/analyze \
 ```json
 {
   "session_id": "123e4567-e89b-12d3-a456-426614174000",
+  "session_token": "9b6f91eb-c2d8-48b6-8358-0bd269754b8c",
   "status": "processing",
   "message": "Processing 3 files",
   "files_received": 3
@@ -86,7 +97,9 @@ curl -X POST http://localhost:8000/api/analyze \
 
 **Status Codes:**
 - `200 OK`: Files accepted and processing started
-- `400 Bad Request`: Invalid file type or size
+- `401 Unauthorized`: Missing or invalid analysis access key
+- `413 Content Too Large`: Per-file or combined upload limit exceeded
+- `415 Unsupported Media Type`: Unsupported or DLP-incompatible file type
 - `500 Internal Server Error`: Processing error
 
 ---
@@ -389,6 +402,10 @@ All error responses follow this format:
 
 **Common Error Codes:**
 - `400 Bad Request`: Invalid input
+- `401 Unauthorized`: Missing or invalid access token
+- `413 Content Too Large`: Upload limits exceeded
+- `415 Unsupported Media Type`: File type is not accepted
+- `429 Too Many Requests`: Rate limit exceeded
 - `404 Not Found`: Resource not found
 - `422 Unprocessable Entity`: Validation error
 - `500 Internal Server Error`: Server error
@@ -398,11 +415,10 @@ All error responses follow this format:
 
 ## Rate Limiting
 
-Current implementation has no rate limiting. For production:
+The API enforces these per-process limits:
 
-**Recommended Limits:**
-- 10 requests/minute per IP for `/api/analyze`
-- 60 requests/minute per IP for status endpoints
+- 5 requests/minute per client IP for `/api/analyze`
+- 120 requests/minute per client IP for other API endpoints
 - WebSocket: 1 connection per session
 
 ---
@@ -438,19 +454,25 @@ import requests
 # Upload files
 files = [
     ('files', open('policy.pdf', 'rb')),
-    ('files', open('screenshot.png', 'rb'))
+  ('files', open('configuration.json', 'rb'))
 ]
-response = requests.post('http://localhost:8000/api/analyze', files=files)
+response = requests.post(
+  'http://localhost:8000/api/analyze',
+  files=files,
+  headers={'X-Analysis-Key': analysis_key},
+)
 session_id = response.json()['session_id']
+session_token = response.json()['session_token']
+session_headers = {'X-Session-Token': session_token}
 
 # Check status
-status = requests.get(f'http://localhost:8000/api/status/{session_id}').json()
+status = requests.get(f'http://localhost:8000/api/status/{session_id}', headers=session_headers).json()
 
 # Get results
-results = requests.get(f'http://localhost:8000/api/results/{session_id}').json()
+results = requests.get(f'http://localhost:8000/api/results/{session_id}', headers=session_headers).json()
 
 # Download OSCAL
-oscal = requests.get(f'http://localhost:8000/api/results/{session_id}/oscal').json()
+oscal = requests.get(f'http://localhost:8000/api/results/{session_id}/oscal', headers=session_headers).json()
 ```
 
 ### JavaScript/TypeScript
@@ -458,22 +480,24 @@ oscal = requests.get(f'http://localhost:8000/api/results/{session_id}/oscal').js
 // Upload files
 const formData = new FormData();
 formData.append('files', pdfFile);
-formData.append('files', imageFile);
+formData.append('files', configurationFile);
 
 const response = await fetch('http://localhost:8000/api/analyze', {
   method: 'POST',
+  headers: { 'X-Analysis-Key': analysisKey },
   body: formData
 });
-const { session_id } = await response.json();
+const { session_id, session_token } = await response.json();
 
 // Poll for status
 const checkStatus = async () => {
-  const res = await fetch(`http://localhost:8000/api/status/${session_id}`);
+  const sessionHeaders = { 'X-Session-Token': session_token };
+  const res = await fetch(`http://localhost:8000/api/status/${session_id}`, { headers: sessionHeaders });
   const status = await res.json();
   
   if (status.stage === 'complete') {
     // Get results
-    const results = await fetch(`http://localhost:8000/api/results/${session_id}`);
+    const results = await fetch(`http://localhost:8000/api/results/${session_id}`, { headers: sessionHeaders });
     return await results.json();
   }
 };
@@ -485,5 +509,5 @@ const checkStatus = async () => {
 
 For API issues or questions:
 - Check [TESTING.md](TESTING.md) for testing examples
-- Review [QUICKSTART.md](QUICKSTART.md) for setup
+- Review [QUICKSTART.md](../QUICKSTART.md) for setup
 - See [DEPLOYMENT.md](DEPLOYMENT.md) for production configuration

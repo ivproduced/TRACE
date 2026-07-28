@@ -40,9 +40,9 @@
   },
   "models": [
     {
-      "bom-ref": "model:google/gemini-2.0-flash-exp",
-      "name": "Gemini 2.0 Flash Experimental",
-      "modelId": "gemini-2.0-flash-exp",
+      "bom-ref": "model:google/gemini-2.5-pro",
+      "name": "Gemini 2.5 Pro",
+      "modelId": "gemini-2.5-pro",
       "provider": "Google AI",
       "type": "large-language-model",
       "architecture": "transformer",
@@ -55,8 +55,8 @@
       "trainingDataCutoff": "unknown",
       "deployment": "cloud-hosted",
       "apiVersion": "v1",
-      "sdkVersion": "0.8.3",
-      "sdkPackage": "google-generativeai",
+      "sdkVersion": "1.16.1",
+      "sdkPackage": "google-genai",
       "capabilities": [
         "document-understanding",
         "long-context-reasoning",

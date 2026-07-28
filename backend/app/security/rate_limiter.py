@@ -11,6 +11,7 @@ In production with multiple workers, replace this with Redis-backed throttling.
 
 import time
 import logging
+import ipaddress
 from collections import defaultdict, deque
 from typing import Deque, Dict, Tuple
 
@@ -38,6 +39,7 @@ class _SlidingWindow:
         self._timestamps: Deque[float] = deque()
 
     def is_allowed(self) -> bool:
+        """Evict timestamps outside the window, then allow the request if it's still under max_req."""
         now = time.monotonic()
         cutoff = now - self.window
 
@@ -64,25 +66,35 @@ class RateLimiter(BaseHTTPMiddleware):
     Starlette middleware that enforces per-IP sliding-window rate limits.
     """
 
-    def __init__(self, app, **kwargs):
+    def __init__(self, app, trusted_proxy_hops: int = 0, **kwargs):
         super().__init__(app, **kwargs)
+        self._trusted_proxy_hops = max(0, trusted_proxy_hops)
         # ip -> route_key -> _SlidingWindow
         self._windows: Dict[str, Dict[str, _SlidingWindow]] = defaultdict(dict)
 
     def _get_client_ip(self, request: Request) -> str:
-        """Extract the real client IP, respecting X-Forwarded-For if set."""
+        """Extract the client IP relative to the configured trusted proxy chain."""
         xff = request.headers.get("x-forwarded-for")
-        if xff:
-            return xff.split(",")[0].strip()
+        if xff and self._trusted_proxy_hops > 0:
+            addresses = [address.strip() for address in xff.split(",")]
+            client_index = len(addresses) - self._trusted_proxy_hops - 1
+            if client_index >= 0:
+                candidate = addresses[client_index]
+                try:
+                    return str(ipaddress.ip_address(candidate))
+                except ValueError:
+                    logger.warning("Ignoring malformed client address in X-Forwarded-For.")
         return request.client.host if request.client else "unknown"
 
     def _get_window(self, ip: str, route_key: str) -> _SlidingWindow:
+        """Get (or lazily create) the sliding-window counter for this IP + route."""
         if route_key not in self._windows[ip]:
             window_s, max_req = _ROUTE_LIMITS.get(route_key, _DEFAULT_LIMIT)
             self._windows[ip][route_key] = _SlidingWindow(window_s, max_req)
         return self._windows[ip][route_key]
 
     async def dispatch(self, request: Request, call_next):
+        """Starlette middleware hook: rate-limit /api and /ws requests per-IP, returning HTTP 429 if the limit is exceeded."""
         # Only rate-limit API routes
         path = request.url.path
         if not path.startswith("/api/") and not path.startswith("/ws/"):

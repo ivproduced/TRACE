@@ -1,18 +1,18 @@
-# 🚀 Quick Start Guide
+# TRACE Quick Start
 
 Get TRACE up and running in minutes!
 
 ## Prerequisites
 
 - Python 3.11 or higher
-- Node.js 18 or higher
+- Node.js 20 or higher
 - Google AI API Key (for Gemini)
 
 ## Setup Steps
 
 ### 1. Get Google AI API Key
 
-1. Go to [Google AI Studio](https://makersuite.google.com/app/apikey)
+1. Go to [Google AI Studio](https://aistudio.google.com/app/apikey)
 2. Create a new API key
 3. Copy the key for use in step 3
 
@@ -35,11 +35,16 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 # Install dependencies
 pip install -r requirements.txt
 
-# Create .env file
-cp .env.example .env
-
-# Edit .env and add your Google AI API key
-# GOOGLE_AI_API_KEY=your_key_here
+# Create the backend environment file
+cat > .env <<'EOF'
+GOOGLE_AI_API_KEY=replace_with_your_key
+GEMINI_MODEL=gemini-2.5-pro
+DATABASE_URL=unused
+REDIS_URL=unused
+SECRET_KEY=replace_with_a_random_value
+ANALYSIS_API_KEY=local-analysis-key
+ALLOWED_ORIGINS=http://localhost:3000
+EOF
 ```
 
 ### 4. Frontend Setup
@@ -51,10 +56,10 @@ cd frontend
 # Install dependencies
 npm install
 
-# Create environment file
-cp .env.local.example .env.local
-
-# Edit .env.local if needed (default values should work)
+# Point the browser bundle at the local backend
+cat > .env.local <<'EOF'
+NEXT_PUBLIC_API_URL=http://localhost:8000
+EOF
 ```
 
 ### 5. Run the Application
@@ -78,10 +83,10 @@ The frontend will start at `http://localhost:3000`
 
 ### 6. Use the Application
 
-1. Open your browser to `http://localhost:3000`
-2. Upload security evidence files (PDFs, screenshots, configs)
-3. Watch the AI agents process your documents
-4. Review the compliance analysis results
+1. Open your browser to `http://localhost:3000` and sign in
+2. Define the NIST assessment scope
+3. Upload evidence and enter `local-analysis-key` when prompted
+4. Review the compliance findings and human-review warnings
 5. Download OSCAL artifacts
 
 ## 🐳 Docker Quick Start (Alternative)
@@ -89,9 +94,7 @@ The frontend will start at `http://localhost:3000`
 If you prefer using Docker:
 
 ```bash
-# Copy environment files
-cp backend/.env.example backend/.env
-# Edit backend/.env and add your GOOGLE_AI_API_KEY
+# Create backend/.env using the values from Backend Setup above
 
 # Start all services
 docker-compose up
@@ -99,7 +102,7 @@ docker-compose up
 
 Access the application at `http://localhost:3000`
 
-## 📝 Sample Test Files
+## Sample Test Files
 
 For testing, you can use:
 - Sample security policy PDFs
@@ -109,7 +112,7 @@ For testing, you can use:
 
 The system works best with multiple complementary evidence files.
 
-## 🔧 Troubleshooting
+## Troubleshooting
 
 **Backend won't start:**
 - Verify Python version: `python --version` (should be 3.11+)
@@ -119,17 +122,17 @@ The system works best with multiple complementary evidence files.
 **Frontend won't start:**
 - Verify Node.js version: `node --version` (should be 18+)
 - Try deleting `node_modules` and reinstalling: `rm -rf node_modules && npm install`
-- Check that `.env.local` exists
+- Check that `.env.local` points to `http://localhost:8000`
 
 **API connection errors:**
 - Ensure backend is running on port 8000
 - Check CORS settings in backend if accessing from different origin
 
-## 🎯 Next Steps
+## Next Steps
 
-- Review the [Architecture.md](.internal/Architecture.md) for system design details
-- Check [Project_Timeline.md](.internal/Project_Timeline.md) for development roadmap
-- See [Gemini_Integration_Description.md](.internal/Gemini_Integration_Description.md) for AI implementation details
+- Review [PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) for the application layout
+- Read [API.md](docs/API.md) for endpoint and authorization details
+- Use [deploy/gcp/README.md](deploy/gcp/README.md) for the supported production deployment
 
 ## 📧 Support
 

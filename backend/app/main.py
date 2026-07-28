@@ -1,3 +1,19 @@
+"""
+TRACE FastAPI Backend - Main Application Entrypoint
+
+Implements the compliance analysis service that processes uploaded evidence
+documents through a 5-agent AI pipeline (all powered by GeminiService):
+  1. Evidence Analyzer  - extract security controls/policies from documents
+  2. Control Mapper      - map evidence to NIST 800-53 controls, find gaps
+  3. OSCAL Generator      - produce OSCAL 1.2.0 SSP components and POA&M entries
+  4. NIST Validator       - validate control implementations against NIST guidance
+  5. Remediation Planner  - generate prioritized remediation recommendations
+
+Also exposes REST endpoints for scope selection/estimation, WebSocket-based
+real-time progress updates, and session-token based access control so that
+results can only be retrieved by the session that created them.
+"""
+
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -197,7 +213,7 @@ app = FastAPI(
 settings = get_settings()
 
 # ── Security middleware (LLM10/AG05 rate limiting) ──────────────────────────
-app.add_middleware(RateLimiter)
+app.add_middleware(RateLimiter, trusted_proxy_hops=settings.trusted_proxy_hops)
 
 # CORS middleware
 app.add_middleware(
@@ -440,6 +456,7 @@ async def estimate_scope(scope_request: AssessmentScopeRequest):
 
 @app.post("/api/analyze")
 async def analyze_documents(
+    request: Request,
     files: List[UploadFile] = File(...),
     scope_json: Optional[str] = Form(None)
 ):
@@ -450,6 +467,19 @@ async def analyze_documents(
     the ``X-Session-Token`` header on all subsequent requests for this session.
     """
     try:
+        expected_key = settings.analysis_api_key
+        if settings.environment == "production" or expected_key:
+            import secrets
+
+            provided_key = request.headers.get("x-analysis-key", "")
+            if not expected_key:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Analysis authentication is not configured.",
+                )
+            if not secrets.compare_digest(provided_key, expected_key):
+                raise HTTPException(status_code=401, detail="Invalid analysis access key.")
+
         # Validate file uploads
         if not files or len(files) == 0:
             raise HTTPException(status_code=400, detail="No files provided")
@@ -457,26 +487,51 @@ async def analyze_documents(
         if len(files) > 20:
             raise HTTPException(status_code=400, detail="Maximum 20 files allowed per upload")
 
-        # Validate and read all files into memory before background processing
+        # Validate and read files with per-file and aggregate request bounds.
         file_data = []
+        total_upload_bytes = 0
         for file in files:
             # ── Input hardening (AG03 / LLM04) ───────────────────────────
             # Sanitize filename – strip path traversal and dangerous chars
             safe_filename = PromptInjectionDefense.wrap_filename(file.filename or "unknown")
-
-            file_content = await file.read()
-
-            if len(file_content) > settings.max_upload_size:
-                raise HTTPException(
-                    status_code=413,
-                    detail=f"File exceeds maximum allowed size of {settings.max_upload_size // (1024*1024)}MB"
-                )
 
             if file.content_type not in settings.allowed_file_types:
                 raise HTTPException(
                     status_code=415,
                     detail="Unsupported file type. Supported types: PDF, DOCX, PNG, JPEG, JSON, YAML, TXT"
                 )
+
+            if (
+                file.content_type.startswith("image/")
+                and not settings.allow_external_image_processing
+            ):
+                raise HTTPException(
+                    status_code=415,
+                    detail=(
+                        "Image analysis is disabled because raw images cannot be DLP-redacted "
+                        "before external model processing."
+                    ),
+                )
+
+            content = bytearray()
+            while chunk := await file.read(1024 * 1024):
+                content.extend(chunk)
+                total_upload_bytes += len(chunk)
+                if len(content) > settings.max_upload_size:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"File exceeds maximum allowed size of {settings.max_upload_size // (1024*1024)}MB"
+                    )
+                if total_upload_bytes > settings.max_total_upload_size:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=(
+                            "Combined upload exceeds the maximum allowed size of "
+                            f"{settings.max_total_upload_size // (1024*1024)}MB"
+                        ),
+                    )
+
+            file_content = bytes(content)
 
             file_data.append({
                 'content':      file_content,
@@ -541,8 +596,15 @@ async def process_documents_async(
     scope_request: Optional[AssessmentScopeRequest] = None
 ):
     """
-    Background task to process documents through the enhanced 5-agent pipeline
-    with optional scope filtering and assessment mode optimization
+    Background task: run the full 5-agent compliance analysis pipeline for one
+    session (evidence analysis -> control mapping -> OSCAL generation ->
+    NIST validation -> remediation planning), writing progress to
+    `processing_sessions[session_id]` and the final result to
+    `analysis_results[session_id]`.
+
+    If `scope_request` is provided, only the selected baseline/control
+    families/mode are processed (see Step 0 below), which reduces the number
+    of Gemini calls and tokens used.
     """
     # Immediately update status to show we've started
     update_status(session_id, "initializing", 1, "Initializing AI agents and processing pipeline...")
@@ -550,6 +612,7 @@ async def process_documents_async(
     # Initialize metrics tracking
     metrics = ProcessingMetrics(session_id=session_id)
     processing_metrics[session_id] = metrics
+    call_budget = gemini_service.begin_call_budget(settings.max_gemini_calls_per_session)
     
     try:
         # Step 0: Apply scope filtering if provided
@@ -616,26 +679,26 @@ async def process_documents_async(
             result['filename'] = file_info['filename']
             processed_files.append(result)
         
-        update_status(session_id, "analyzing", 20, "Agent 1: Analyzing evidence with Gemini 3...")
+        update_status(session_id, "analyzing", 20, "Agent 1: Analyzing evidence with Gemini...")
         
         # Step 2: Agent 1 - Evidence Analysis
-        print(f"[{session_id}] 🤖 CALLING GEMINI API: analyze_evidence with {len(processed_files)} files")
+        logger.info("[%s] Calling Gemini API: analyze_evidence with %d files", session_id, len(processed_files))
         update_status(session_id, "analyzing", 25, "Agent 1: AI extracting security controls and policies...")
         evidence_artifacts = await gemini_service.analyze_evidence(processed_files)
-        print(f"[{session_id}] ✅ GEMINI RESPONSE: {len(evidence_artifacts)} evidence artifacts created")
+        logger.info("[%s] Gemini response: %d evidence artifacts created", session_id, len(evidence_artifacts))
         update_status(session_id, "analyzing", 30, f"Agent 1: Completed - {len(evidence_artifacts)} evidence artifacts identified")
         
         update_status(session_id, "mapping", 35, "Agent 2: Mapping controls to NIST 800-53...")
         
         # Step 3: Agent 2 - Control Mapping & Gap Analysis
         # If scope filtering is active, only map controls in scope
-        print(f"[{session_id}] 🤖 CALLING GEMINI API: map_controls_and_gaps with {len(evidence_artifacts)} artifacts")
+        logger.info("[%s] Calling Gemini API: map_controls_and_gaps with %d artifacts", session_id, len(evidence_artifacts))
         update_status(session_id, "mapping", 38, "Agent 2: AI analyzing control implementations...")
         control_mappings, control_gaps = await gemini_service.map_controls_and_gaps(
             evidence_artifacts,
             control_filter=filtered_control_ids  # Pass filtered controls
         )
-        print(f"[{session_id}] ✅ GEMINI RESPONSE: {len(control_mappings)} mappings, {len(control_gaps)} gaps")
+        logger.info("[%s] Gemini response: %d mappings, %d gaps", session_id, len(control_mappings), len(control_gaps))
         update_status(session_id, "mapping", 45, f"Agent 2: Completed - {len(control_mappings)} controls mapped, {len(control_gaps)} gaps identified")
         
         # Track metrics
@@ -646,14 +709,14 @@ async def process_documents_async(
         update_status(session_id, "generating", 50, "Agent 3: Generating OSCAL 1.2.0 artifacts...")
         
         # Step 4: Agent 3 - OSCAL Generation
-        print(f"[{session_id}] 🤖 CALLING GEMINI API: generate_oscal_artifacts")
+        logger.info("[%s] Calling Gemini API: generate_oscal_artifacts", session_id)
         update_status(session_id, "generating", 53, "Agent 3: AI creating System Security Plan components...")
         oscal_components, poam_entries = await gemini_service.generate_oscal_artifacts(
             control_mappings,
             control_gaps,
             evidence_artifacts
         )
-        print(f"[{session_id}] ✅ GEMINI RESPONSE: {len(oscal_components)} components, {len(poam_entries)} POAM entries")
+        logger.info("[%s] Gemini response: %d components, %d POA&M entries", session_id, len(oscal_components), len(poam_entries))
         update_status(session_id, "generating", 60, f"Agent 3: Completed - {len(oscal_components)} SSP components, {len(poam_entries)} POA&M entries")
         
         update_status(session_id, "validating_nist", 65, "Agent 4: Validating against NIST 800-53 Rev 5...")
@@ -828,6 +891,31 @@ async def process_documents_async(
         if len(evidence_artifacts) == 0:
             requires_human_review = True
             review_reasons.append("No evidence artifacts were extracted. Results are based on minimal evidence.")
+        if len(control_mappings) == 0:
+            requires_human_review = True
+            review_reasons.append(
+                "No control mappings passed structured output validation. Do not treat this assessment as complete."
+            )
+        if len(nist_validation_results) < len(control_mappings):
+            requires_human_review = True
+            review_reasons.append(
+                f"Only {len(nist_validation_results)} of {len(control_mappings)} mapped controls completed NIST validation."
+            )
+        if call_budget.exhausted:
+            requires_human_review = True
+            review_reasons.append(
+                f"The analysis reached its {call_budget.limit}-call model budget and may be incomplete."
+            )
+        if not oscal_validation_result.is_valid:
+            requires_human_review = True
+            review_reasons.append(
+                "OSCAL schema validation did not pass. Review validation messages before exporting artifacts."
+            )
+        if any(task.code_snippets for task in remediation_tasks):
+            requires_human_review = True
+            review_reasons.append(
+                "Remediation includes AI-generated code or configuration. Review and test it before execution."
+            )
 
         if requires_human_review:
             audit.low_confidence_warning(session_id, compliance_score, n_critical)
@@ -857,6 +945,7 @@ async def process_documents_async(
         analysis_results[session_id] = result
 
         # Finalize metrics and log (use logger, not print)
+        metrics.api_calls_made = call_budget.used
         metrics.finish()
         logger.info(
             "Processing complete for session %s: %s",
@@ -879,7 +968,11 @@ async def process_documents_async(
 
 
 def update_status(session_id: str, stage: str, progress: int, message: str, error: str = None):
-    """Helper to update processing status"""
+    """
+    Record the current stage/progress/message for a session so that HTTP
+    polling (`/api/status/{session_id}`) and the WebSocket endpoint can report
+    real-time progress back to the client.
+    """
     status = ProcessingStatus(
         session_id=session_id,
         stage=stage,
@@ -892,7 +985,11 @@ def update_status(session_id: str, stage: str, progress: int, message: str, erro
 
 
 def calculate_compliance_score(mappings: List, gaps: List) -> float:
-    """Calculate overall compliance score"""
+    """
+    Compute an overall compliance score as a percentage:
+    implemented controls / (all mapped controls + gaps) * 100.
+    Returns 0.0 when there are no mappings or the denominator is 0.
+    """
     if not mappings:
         return 0.0
 
@@ -1025,7 +1122,11 @@ async def download_oscal(session_id: str, request: Request):
 
 @app.websocket("/ws/{session_id}")
 async def websocket_endpoint(websocket: WebSocket, session_id: str):
-    """WebSocket for real-time status updates with session validation"""
+    """
+    Push real-time processing status to the client for a session
+    (connect with `?token=<session_token>`; closes with 4001 if the token is
+    missing/invalid, or 4004 if the session doesn't exist).
+    """
     _validate_session_id(session_id)
 
     # Token must be passed as a query param for WebSocket (headers not standard)
@@ -1058,7 +1159,8 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
             await asyncio.sleep(1)  # Poll every second
             
     except WebSocketDisconnect:
-        print(f"WebSocket disconnected for session {session_id}")
+        # Client closed the connection (e.g. navigated away); nothing to clean up beyond logging.
+        logger.info("WebSocket disconnected for session %s", session_id)
 
 
 if __name__ == "__main__":

@@ -7,19 +7,18 @@
 ## 🎯 Quick Navigation
 
 ### For New Users
-1. Start Here → [README.md](README.md)
-2. Setup Guide → [QUICKSTART.md](QUICKSTART.md)
+1. Start Here → [README.md](../README.md)
+2. Setup Guide → [QUICKSTART.md](../QUICKSTART.md)
 3. Run Tests → [TESTING.md](TESTING.md)
 
 ### For Developers
 1. Project Overview → [SUMMARY.md](SUMMARY.md)
 2. API Reference → [API.md](API.md)
 3. Project Structure → [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)
-4. Architecture → [.internal/Architecture.md](.internal/Architecture.md)
 
 ### For DevOps/Production
 1. Deployment Guide → [DEPLOYMENT.md](DEPLOYMENT.md)
-2. Docker Setup → [docker-compose.yml](docker-compose.yml)
+2. Docker Setup → [docker-compose.yml](../docker-compose.yml)
 3. SBOM → [SBOM.md](SBOM.md)
 
 ---
@@ -28,7 +27,7 @@
 
 ### Essential Documentation
 
-#### [README.md](README.md)
+#### [README.md](../README.md)
 **Purpose**: Main project overview  
 **Audience**: Everyone  
 **Contents**:
@@ -42,7 +41,7 @@
 
 ---
 
-#### [QUICKSTART.md](QUICKSTART.md)
+#### [QUICKSTART.md](../QUICKSTART.md)
 **Purpose**: Get up and running in 5 minutes  
 **Audience**: New users, developers  
 **Contents**:
@@ -105,20 +104,6 @@
 - File statistics
 
 **Use this to navigate the codebase!**
-
----
-
-#### [.internal/Architecture.md](.internal/Architecture.md)
-**Purpose**: Detailed system architecture  
-**Audience**: Architects, senior developers  
-**Contents**:
-- System architecture diagrams
-- Tech stack details
-- Component interactions
-- Data flow
-- Design decisions
-
-**Internal planning document**
 
 ---
 
@@ -190,49 +175,9 @@
 
 ---
 
-#### [.internal/Project_Timeline.md](.internal/Project_Timeline.md)
-**Purpose**: Development timeline and milestones  
-**Audience**: Project managers, stakeholders  
-**Contents**:
-- Week-by-week breakdown
-- Critical path items
-- Risk mitigation
-- Deadline tracking (Feb 9, 2026)
-
-**Internal planning document**
-
----
-
-#### [.internal/Gemini_Integration_Description.md](.internal/Gemini_Integration_Description.md)
-**Purpose**: How we use Google Gemini 3  
-**Audience**: Technical evaluators, stakeholders  
-**Contents**:
-- Multimodal processing explanation
-- Deep reasoning capabilities
-- Structured output generation
-- Extended context usage
-- 200-word description for submissions
-
-**Internal reference document**
-
----
-
-#### [.internal/Demo_Video_Script.md](.internal/Demo_Video_Script.md)
-**Purpose**: Demo and presentation script  
-**Audience**: Presenters, marketing  
-**Contents**:
-- Video script
-- Demo flow
-- Key talking points
-- Technical highlights
-
-**Internal reference document**
-
----
-
 ### Configuration Files
 
-#### [docker-compose.yml](docker-compose.yml)
+#### [docker-compose.yml](../docker-compose.yml)
 **Purpose**: Full stack deployment  
 **Audience**: Developers, DevOps  
 **Contents**:
@@ -244,7 +189,7 @@
 
 ---
 
-#### [setup.sh](setup.sh)
+#### [setup.sh](../setup.sh)
 **Purpose**: Automated setup script  
 **Audience**: New developers  
 **Contents**:
@@ -257,7 +202,7 @@
 
 ---
 
-#### [LICENSE](LICENSE)
+#### [LICENSE](../LICENSE)
 **Purpose**: MIT License terms  
 **Audience**: Legal, contributors  
 **Contents**:
@@ -270,9 +215,9 @@
 ## 🗺️ Documentation Roadmap
 
 ### Phase 1: Setup ✅
-1. [README.md](README.md) - Overview
-2. [QUICKSTART.md](QUICKSTART.md) - Setup
-3. [setup.sh](setup.sh) - Automated setup
+1. [README.md](../README.md) - Overview
+2. [QUICKSTART.md](../QUICKSTART.md) - Setup
+3. [setup.sh](../setup.sh) - Automated setup
 
 ### Phase 2: Development ✅
 1. [API.md](API.md) - API reference
@@ -286,8 +231,8 @@
 
 ### Phase 4: Understanding ✅
 1. [SUMMARY.md](SUMMARY.md) - Complete overview
-2. [.internal/Architecture.md](.internal/Architecture.md) - Technical details
-3. [.internal/Gemini_Integration_Description.md](.internal/Gemini_Integration_Description.md) - AI integration
+2. [TECH_STACK.md](TECH_STACK.md) - Technical details
+3. [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) - Application structure
 
 ---
 
@@ -305,39 +250,39 @@
 
 ### I'm a Developer
 **Read in this order:**
-1. [README.md](README.md) - What is this?
-2. [QUICKSTART.md](QUICKSTART.md) - How do I run it?
+1. [README.md](../README.md) - What is this?
+2. [QUICKSTART.md](../QUICKSTART.md) - How do I run it?
 3. [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) - Where is everything?
 4. [API.md](API.md) - How do I use the API?
 5. [TESTING.md](TESTING.md) - How do I test it?
 
 ### I'm a DevOps Engineer
 **Read in this order:**
-1. [README.md](README.md) - What is this?
+1. [README.md](../README.md) - What is this?
 2. [DEPLOYMENT.md](DEPLOYMENT.md) - How do I deploy it?
-3. [docker-compose.yml](docker-compose.yml) - How do I containerize it?
+3. [docker-compose.yml](../docker-compose.yml) - How do I containerize it?
 4. [SBOM.md](SBOM.md) - What are the dependencies?
 
 ### I'm a Security/Compliance Officer
 **Read in this order:**
 1. [SUMMARY.md](SUMMARY.md) - What does it do?
-2. [SBOM.md](SBOM.md) - What's in it?
-3. [LICENSE](LICENSE) - What are the terms?
-4. [.internal/Architecture.md](.internal/Architecture.md) - How is it built?
+2. [SECURITY.md](SECURITY.md) - How is it secured?
+3. [SBOM.md](SBOM.md) - What's in it?
+4. [LICENSE](../LICENSE) - What are the terms?
 
 ### I'm a Project Manager
 **Read in this order:**
 1. [SUMMARY.md](SUMMARY.md) - Full overview
 2. [CHECKLIST.md](CHECKLIST.md) - Status and completion
-3. [.internal/Project_Timeline.md](.internal/Project_Timeline.md) - Timeline
-4. [DEPLOYMENT.md](DEPLOYMENT.md) - Production readiness
+3. [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) - Release readiness
+4. [DEPLOYMENT.md](DEPLOYMENT.md) - Production operations
 
 ### I'm an Evaluator/Judge
 **Read in this order:**
-1. [README.md](README.md) - Quick overview
-2. [.internal/Gemini_Integration_Description.md](.internal/Gemini_Integration_Description.md) - How we use Gemini
-3. [SUMMARY.md](SUMMARY.md) - Complete details
-4. [API.md](API.md) - Technical capabilities
+1. [README.md](../README.md) - Quick overview
+2. [SUMMARY.md](SUMMARY.md) - Complete details
+3. [API.md](API.md) - Technical capabilities
+4. [SECURITY.md](SECURITY.md) - Security posture
 
 ---
 

@@ -2,17 +2,11 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies including Node.js for OSCAL-CLI
+# Install required system dependencies.
 RUN apt-get update && apt-get install -y \
     gcc \
     postgresql-client \
-    curl \
-    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
-
-# Install OSCAL-CLI globally
-RUN npm install -g @oscal/cli || echo "OSCAL-CLI installation attempted"
 
 # Copy requirements and install Python dependencies
 COPY requirements.txt .

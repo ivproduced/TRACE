@@ -1,3 +1,9 @@
+"""
+Pydantic data models shared across the TRACE backend: NIST 800-53 enums,
+the evidence/control/gap/remediation records produced by the 5-agent Gemini
+pipeline, OSCAL 1.2.0 output shapes, and the request/response models used by
+the FastAPI endpoints.
+"""
 from enum import Enum
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field, field_validator
@@ -251,7 +257,7 @@ class AnalysisResult(BaseModel):
     nist_validation_results: List[NISTValidationResult] = Field(default_factory=list)
     oscal_validation_result: Optional[OSCALValidationResult] = None
     
-    # Agent 5: Remediation Planning (with Gemini 3 reasoning)
+    # Agent 5: Remediation Planning (Gemini-generated reasoning)
     remediation_tasks: List[RemediationTask]
     
     # Assessment Scope Metadata

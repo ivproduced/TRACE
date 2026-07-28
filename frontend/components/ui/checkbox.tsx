@@ -7,6 +7,8 @@ export interface CheckboxProps
   onCheckedChange?: (checked: boolean) => void
 }
 
+// Styled checkbox that renders a checkmark icon over a native <input type="checkbox">
+// and exposes both the standard onChange and a convenience onCheckedChange(boolean).
 const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
   ({ className, onCheckedChange, onChange, ...props }, ref) => {
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {

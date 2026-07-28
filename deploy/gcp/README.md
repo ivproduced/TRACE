@@ -33,10 +33,34 @@ chmod +x deploy/gcp/deploy.sh
 PROJECT_ID=YOUR_PROJECT_ID REGION=us-central1 ./deploy/gcp/deploy.sh
 ```
 
+If the frontend is also served through a Cloud Run alias or custom domain, add
+those exact origins as a comma-separated value:
+
+```bash
+ADDITIONAL_ALLOWED_ORIGINS=https://alternate.example.gov \
+  PROJECT_ID=YOUR_PROJECT_ID ./deploy/gcp/deploy.sh
+```
+
 The script enables required APIs, creates the registry and runtime service
 account, builds both images, deploys both services, and configures backend CORS
 for the generated frontend URL. It prints the application and health-check URLs
 when complete.
+
+The deployment also creates a shared analysis access key. Retrieve it for an
+authorized operator, enter it in the upload screen, and do not store it in
+browser storage:
+
+```bash
+gcloud secrets versions access latest --secret trace-analysis-api-key
+```
+
+Rotate access by adding a new secret version and redeploying the backend.
+
+The frontend is protected by a signed, six-hour `HttpOnly` session. The deploy
+script provisions `trace-frontend-auth-secret` for session signing and configures
+the application username and one-way password hash as runtime variables. Rotate
+the signing key by adding a secret version and redeploying the frontend; this
+invalidates existing sessions.
 
 To deploy another revision, run the same command again. Set `TAG` to use an
 explicit immutable image tag.

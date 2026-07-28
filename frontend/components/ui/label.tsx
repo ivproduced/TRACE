@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils"
 export interface LabelProps
   extends React.LabelHTMLAttributes<HTMLLabelElement> {}
 
+/** Styled wrapper around the native <label> element. */
 const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
   ({ className, ...props }, ref) => (
     <label

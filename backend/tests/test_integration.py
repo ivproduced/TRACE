@@ -43,8 +43,8 @@ class TestControlGapIntegration:
     async def test_prioritize_controls_uses_risk_level(self):
         """Test that prioritize_controls correctly accesses gap.risk_level."""
         # Mock GeminiService without needing Settings
-        with patch('app.services.gemini_service.genai.GenerativeModel'):
-            # Create service with mocked model
+        with patch('app.services.gemini_service.genai.Client'):
+            # Create service with mocked client
             service = Mock(spec=GeminiService)
             service.prioritize_controls = GeminiService.prioritize_controls.__get__(service)
             

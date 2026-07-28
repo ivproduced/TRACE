@@ -50,6 +50,7 @@ class BaselineService:
     """
     
     def __init__(self):
+        """Load the Low/Moderate/High baseline profiles and build the control-family metadata list."""
         self._baselines: Dict[BaselineLevel, BaselineProfile] = {}
         self._load_baselines()
         # Build the families list once from the class-level map

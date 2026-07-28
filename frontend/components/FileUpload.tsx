@@ -19,10 +19,18 @@ interface FileUploadProps {
   assessmentScope?: AssessmentScope | null
 }
 
+/**
+ * Drag-and-drop / click-to-browse file picker for evidence documents.
+ * Stages selected files locally, then POSTs them (with the optional
+ * assessment scope) to /api/analyze on submit, handing the resulting
+ * session id/token back to the parent via `onUploadComplete`.
+ */
 export default function FileUpload({ onUploadComplete, assessmentScope }: FileUploadProps) {
+  // Files staged for upload (before the user clicks "Analyze")
   const [files, setFiles] = useState<File[]>([])
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [analysisKey, setAnalysisKey] = useState('')
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     setFiles(prev => [...prev, ...acceptedFiles])
@@ -34,8 +42,6 @@ export default function FileUpload({ onUploadComplete, assessmentScope }: FileUp
     accept: {
       'application/pdf': ['.pdf'],
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
-      'image/png': ['.png'],
-      'image/jpeg': ['.jpg', '.jpeg'],
       'application/json': ['.json'],
       'text/yaml': ['.yaml', '.yml'],
       'text/plain': ['.txt'],
@@ -49,6 +55,10 @@ export default function FileUpload({ onUploadComplete, assessmentScope }: FileUp
   }
 
   const handleUpload = async () => {
+    // Submit the staged files (plus optional assessment scope) to the backend
+    // /api/analyze endpoint, kicking off the async 5-agent pipeline. On success
+    // the caller navigates to the processing/status view using the returned
+    // session_id + session_token.
     if (files.length === 0) {
       setError('Please select at least one file')
       return
@@ -73,7 +83,8 @@ export default function FileUpload({ onUploadComplete, assessmentScope }: FileUp
 
       const response = await axios.post(`${API_URL}/api/analyze`, formData, {
         headers: {
-          'Content-Type': 'multipart/form-data'
+          'Content-Type': 'multipart/form-data',
+          'X-Analysis-Key': analysisKey
         }
       })
 
@@ -110,10 +121,10 @@ export default function FileUpload({ onUploadComplete, assessmentScope }: FileUp
         </p>
         <div className="inline-flex items-center px-4 py-2 bg-white border border-slate-300">
           <span className="text-sm font-semibold text-slate-700">
-            PDF, DOCX, PNG, JPG, JSON, or YAML
+            PDF, DOCX, JSON, YAML, TXT, or Markdown
           </span>
         </div>
-        <p className="mt-4 text-sm text-slate-600">Maximum 50 MB per file</p>
+        <p className="mt-4 text-sm text-slate-600">Maximum 50 MB per file, 100 MB combined</p>
       </div>
 
       {/* File List */}
@@ -167,6 +178,20 @@ export default function FileUpload({ onUploadComplete, assessmentScope }: FileUp
           </div>
         </div>
       )}
+
+      <div>
+        <label htmlFor="analysis-key" className="mb-2 block text-sm font-semibold text-slate-800">
+          Analysis access key
+        </label>
+        <input
+          id="analysis-key"
+          type="password"
+          value={analysisKey}
+          onChange={(event) => setAnalysisKey(event.target.value)}
+          autoComplete="off"
+          className="w-full border border-slate-400 bg-white px-4 py-3 text-slate-950 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
+        />
+      </div>
 
       {/* Upload Button */}
       <button

@@ -83,7 +83,7 @@ Take a screenshot of any cloud console showing:
 
 ### 2. Test the Upload
 
-1. Start the application (see [QUICKSTART.md](QUICKSTART.md))
+1. Start the application (see [QUICKSTART.md](../QUICKSTART.md))
 2. Navigate to `http://localhost:3000`
 3. Upload all three sample files
 4. Click "Analyze Documents"

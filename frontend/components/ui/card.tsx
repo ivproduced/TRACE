@@ -1,6 +1,8 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
+// Simple composable card primitives (Card/CardHeader/CardTitle/CardDescription/
+// CardContent/CardFooter) styled with Tailwind, in the shadcn/ui pattern.
 const Card = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>

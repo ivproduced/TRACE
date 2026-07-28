@@ -6,7 +6,7 @@ Thank you for your interest in contributing to TRACE (Traceable Risk, Artifact &
 
 By participating in this project, you agree to maintain a respectful, inclusive, and harassment-free environment for everyone.
 
-**Note on Licensing**: TRACE uses a Dual License model. Contributions are made under the same dual license terms. By contributing, you agree that your contributions may be used under both the Government & Non-Profit License (free) and Commercial License (paid). See [LICENSE](LICENSE) for details.
+**Note on Licensing**: TRACE uses a Dual License model. Contributions are made under the same dual license terms. By contributing, you agree that your contributions may be used under both the Government & Non-Profit License (free) and Commercial License (paid). See [LICENSE](../LICENSE) for details.
 
 ## How to Contribute
 
@@ -59,7 +59,7 @@ By participating in this project, you agree to maintain a respectful, inclusive,
 
 ## Development Setup
 
-See [QUICKSTART.md](QUICKSTART.md) for detailed setup instructions.
+See [QUICKSTART.md](../QUICKSTART.md) for detailed setup instructions.
 
 ### Quick Setup
 
@@ -69,12 +69,12 @@ cd backend
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env  # Add your GOOGLE_AI_API_KEY
+# Create backend/.env using QUICKSTART.md
 
 # Frontend
 cd frontend
 npm install
-cp .env.local.example .env.local
+# Create frontend/.env.local using QUICKSTART.md
 ```
 
 ### Running Tests

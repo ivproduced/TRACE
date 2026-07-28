@@ -1,12 +1,14 @@
 # TRACE - Traceable Risk, Artifact & Control Evaluation
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](CHANGELOG.md)
+![TRACE - Traceable Risk, Artifact & Control Evaluation](frontend/public/brand/trace-lockup.png)
+
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](docs/CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-Dual%20License-blue.svg)](LICENSE)
 [![Free for Government](https://img.shields.io/badge/free-government%20%26%20non--profit-green.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![Node](https://img.shields.io/badge/node-20%2B-green.svg)](https://nodejs.org/)
 
-🌟 **AI-Powered Compliance Automation using Google Gemini 3 Pro**
+**AI-assisted compliance assessment using Google Gemini 2.5 Pro**
 
 TRACE automates security compliance documentation by analyzing evidence artifacts, mapping controls to frameworks like NIST 800-53 Rev 5, and generating valid OSCAL artifacts—all powered by Google Gemini's multimodal AI capabilities with custom baseline creation and intelligent scope filtering.
 
@@ -36,7 +38,7 @@ TRACE is an independently developed public project built from public standards a
 
 ## Architecture
 
-Built with a **5-agent architecture** powered by Google Gemini 3 Pro Preview:
+Built with a **5-agent workflow** powered by Google Gemini 2.5 Pro:
 
 1. **Agent 1 - Evidence Analyzer**: Multimodal extraction from documents, screenshots, and configs
 2. **Agent 2 - Control Mapper & Gap Analyzer**: NIST 800-53 mapping with cross-document correlation
@@ -54,16 +56,17 @@ Built with a **5-agent architecture** powered by Google Gemini 3 Pro Preview:
 
 - **Backend**: FastAPI (Python 3.11+), Google Generative AI SDK
 - **Frontend**: Next.js 16, React 19, TypeScript, Tailwind CSS, shadcn/ui
-- **AI Model**: Google Gemini 3 Pro Preview (multimodal reasoning)
-- **Database**: PostgreSQL, Redis, Google Cloud Storage
-- **Real-time**: WebSocket for live processing updates
+- **AI Model**: Google Gemini 2.5 Pro
+- **Runtime State**: In-memory analysis sessions and results
+- **Real-time Updates**: WebSocket processing status
+- **Deployment**: Docker, Cloud Build, Artifact Registry, Cloud Run, Secret Manager
 
 ## Quick Start
 
 ### Prerequisites
-- Python 3.13+
-- Node.js 18+
-- Google AI API Key ([Get one here](https://makersuite.google.com/app/apikey))
+- Python 3.11+
+- Node.js 20+
+- Google AI API key ([create one in Google AI Studio](https://aistudio.google.com/app/apikey))
 
 ### Backend Setup
 ```bash
@@ -71,7 +74,15 @@ cd backend
 python -m venv venv
 source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env      # Add your GOOGLE_AI_API_KEY
+cat > .env <<'EOF'
+GOOGLE_AI_API_KEY=replace_with_your_key
+GEMINI_MODEL=gemini-2.5-pro
+DATABASE_URL=unused
+REDIS_URL=unused
+SECRET_KEY=replace_with_a_random_value
+ANALYSIS_API_KEY=local-analysis-key
+ALLOWED_ORIGINS=http://localhost:3000
+EOF
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -79,10 +90,18 @@ uvicorn app.main:app --reload --port 8000
 ```bash
 cd frontend
 npm install
-npm run dev  # Starts on http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
 ```
 
-Visit `http://localhost:3000` to use the application.
+Visit `http://localhost:3000`, sign in, and enter the local analysis key when
+submitting evidence. Local development uses the default development login; set
+`TRACE_AUTH_USERNAME`, `TRACE_AUTH_PASSWORD_HASH`, and `TRACE_AUTH_SECRET` to
+override it. Production requires `TRACE_AUTH_SECRET`.
+
+For the complete setup and deployment flows, see [QUICKSTART.md](QUICKSTART.md)
+and [deploy/gcp/README.md](deploy/gcp/README.md). Additional reference docs
+(API, testing, deployment, security, licensing, etc.) live in
+[docs/](docs/DOCS_INDEX.md).
 
 ## Usage Example
 
@@ -115,24 +134,35 @@ Visit `http://localhost:3000` to use the application.
 - `GET /api/baselines` - NIST baseline definitions
 - `GET /api/control-families` - 20 NIST control families with counts
 - `GET /api/controls?family={code}` - Controls for specific family
+- `GET /api/predefined-scopes` - Preconfigured assessment scopes
 - `POST /api/estimate-scope` - Estimate processing for scope configuration
 - `POST /api/analyze` - Upload files and start analysis
 - `GET /api/status/{session_id}` - Check processing status
 - `GET /api/results/{session_id}` - Retrieve analysis results
+- `GET /api/results/{session_id}/oscal` - Download generated OSCAL
 - `DELETE /api/sessions/{session_id}` - Clean up session data
 - `WS /ws/{session_id}` - Real-time status updates
 
 ## Security Features
 
-- **File Validation**: Size limits (50MB), type checking (7 allowed formats), max 20 files
-- **Input Sanitization**: Control ID format validation, baseline verification
-- **Session Management**: UUID-based sessions with cleanup endpoint
-- **WebSocket Authentication**: Session validation before connection
-- **Environment Security**: API keys in .env (gitignored), CORS restricted
+- **Application Login**: Server-enforced routes with signed six-hour `HttpOnly` sessions
+- **Analysis Authorization**: Separate operator access key for evidence submission
+- **Local DLP**: Sensitive values are redacted before evidence is sent to Gemini
+- **Prompt Injection Defense**: Untrusted evidence is bounded, scanned, and isolated in prompts
+- **Output Validation**: Structured model output is schema-checked and fails closed
+- **Resource Controls**: Upload limits, rate limiting, session expiry, and model-call budgets
+- **Human Review**: Low-confidence assessments are explicitly flagged for review
+- **Deployment Security**: Runtime secrets in Google Secret Manager and restricted CORS
 
-## How We Use Gemini 3 Pro
+See [SECURITY.md](docs/SECURITY.md) for reporting guidance and [API.md](docs/API.md) for
+the API security contract.
 
-TRACE leverages Gemini 3 Pro's multimodal reasoning to automate compliance workflows. The model processes PDFs, screenshots, network diagrams, and configuration files simultaneously, understanding how technical evidence satisfies specific security controls through deep multi-hop inference.
+## How We Use Gemini 2.5 Pro
+
+TRACE uses Gemini 2.5 Pro to assist with evidence extraction, control mapping,
+gap analysis, OSCAL generation, validation, and remediation planning. Model
+output is treated as untrusted and is validated before it becomes an assessment
+artifact.
 
 **Key Capabilities:**
 - **Multi-document Correlation**: Combines policy documents, technical configs, and visual evidence to prove control implementation

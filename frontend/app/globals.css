@@ -119,6 +119,177 @@
   color: white;
 }
 
+.trace-header-mark {
+  width: 4rem;
+  height: 4rem;
+  flex: 0 0 auto;
+  border: 2px solid #d6d7d9;
+  background: #ffffff;
+  padding: 0.2rem;
+}
+
+.trace-footer {
+  display: flex;
+  justify-content: center;
+  border-color: var(--federal-border);
+  background: #ffffff;
+}
+
+.trace-logout {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid rgb(255 255 255 / 45%);
+  padding: 0.625rem 0.875rem;
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.trace-logout:hover {
+  background: rgb(255 255 255 / 12%);
+}
+
+.trace-logout svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.trace-login {
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background:
+    linear-gradient(rgb(22 46 81 / 94%), rgb(22 46 81 / 97%)),
+    repeating-linear-gradient(135deg, transparent 0 18px, rgb(255 255 255 / 4%) 18px 19px);
+}
+
+.trace-login-panel {
+  width: min(100%, 27rem);
+  border-top: 5px solid #00bde3;
+  background: #ffffff;
+  padding: 2rem;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 30%);
+}
+
+.trace-login-brand {
+  width: 4.75rem;
+  height: 4.75rem;
+  border: 2px solid #c9c9c9;
+  padding: 0.2rem;
+}
+
+.trace-login-eyebrow {
+  margin-top: 1.5rem;
+  color: #1a4480;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.trace-login h1 {
+  margin-top: 0.35rem;
+  color: #162e51;
+  font-size: 1.875rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.trace-login-subtitle {
+  margin-top: 0.5rem;
+  color: #565c65;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.trace-login label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: #1b1b1b;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.trace-login-field {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  min-height: 3rem;
+  align-items: center;
+  border: 1px solid #71767a;
+  background: #ffffff;
+}
+
+.trace-login-field:focus-within {
+  border-color: #005ea8;
+  outline: 3px solid #97d4ea;
+  outline-offset: 1px;
+}
+
+.trace-login-field > svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  justify-self: center;
+  color: #565c65;
+}
+
+.trace-login-field input {
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  padding: 0.75rem 0.25rem;
+  color: #1b1b1b;
+  outline: 0;
+}
+
+.trace-password-toggle {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  color: #1a4480;
+}
+
+.trace-password-toggle svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.trace-login-error {
+  border-left: 4px solid #d54309;
+  background: #fff3f2;
+  padding: 0.75rem;
+  color: #b50909;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.trace-login-submit {
+  display: flex;
+  width: 100%;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  background: #005ea8;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.trace-login-submit:hover {
+  background: #1a4480;
+}
+
+.trace-login-submit:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.trace-login-submit svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
 .federal-seal {
   background: #ffffff;
   border: 3px solid #d6d7d9;

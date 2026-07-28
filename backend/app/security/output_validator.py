@@ -57,6 +57,11 @@ _DANGEROUS_CODE_PATTERNS: list[re.Pattern] = [
     re.compile(r"<script[\s>]", re.IGNORECASE),
     re.compile(r"javascript\s*:", re.IGNORECASE),
     re.compile(r"on\w+\s*=\s*[\"']", re.IGNORECASE),   # HTML event handlers
+    re.compile(r"\brm\s+-[a-z]*r[a-z]*f\b", re.IGNORECASE),
+    re.compile(r"\b(?:curl|wget)\b[^\n|]*\|\s*(?:ba)?sh\b", re.IGNORECASE),
+    re.compile(r"\bterraform\s+destroy\b", re.IGNORECASE),
+    re.compile(r"\bkubectl\s+delete\b", re.IGNORECASE),
+    re.compile(r"\bDROP\s+(?:TABLE|DATABASE)\b", re.IGNORECASE),
 ]
 
 

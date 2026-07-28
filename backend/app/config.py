@@ -1,3 +1,8 @@
+"""
+Centralized application settings, loaded from environment variables (or a
+.env file) via pydantic-settings. Import get_settings() to access a cached
+singleton instance rather than instantiating Settings() directly.
+"""
 from pydantic_settings import BaseSettings
 from functools import lru_cache
 
@@ -21,11 +26,12 @@ class Settings(BaseSettings):
     
     # App Config
     environment: str = "development"
-    debug: bool = True
+    debug: bool = False
     allowed_origins: str = "http://localhost:3000"
     
     # Security
     secret_key: str
+    analysis_api_key: str = ""
     # Session token TTL in seconds (default 24 hours).
     # Sessions older than this are eligible for background cleanup.
     session_ttl_seconds: int = 86400
@@ -35,9 +41,12 @@ class Settings(BaseSettings):
     # Minimum overall compliance score below which a human-review warning
     # is appended to the result (0–100 scale).
     low_confidence_score_threshold: float = 30.0
+    trusted_proxy_hops: int = 1
 
     # File Upload
     max_upload_size: int = 50 * 1024 * 1024  # 50MB
+    max_total_upload_size: int = 100 * 1024 * 1024  # 100MB per request
+    allow_external_image_processing: bool = False
     allowed_file_types: list = [
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -65,6 +74,7 @@ class Settings(BaseSettings):
     validation_prompt_mode: str = "adaptive"  # detailed, concise, minimal, adaptive
     
     class Config:
+        """Pydantic configuration: load values from a .env file, case-insensitively."""
         env_file = ".env"
         case_sensitive = False
 

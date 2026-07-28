@@ -6,10 +6,10 @@
 - **JavaScript** - Build tooling and configuration
 
 ## Frontend Framework & Libraries
-- **Next.js 16.1** - React framework with App Router
+- **Next.js 16.2** - React framework with App Router
 - **React 19.2** - UI component library
 - **Tailwind CSS 3.4** - Utility-first styling
-- **axios 1.13** - HTTP client for API calls
+- **axios 1.18** - HTTP client for API calls
 - **react-dropzone 14.4** - File upload component
 - **D3.js 7.9** - Advanced data visualization
 - **Recharts 3.7** - React charting library
@@ -27,8 +27,8 @@
 - **python-dotenv 1.0** - Environment variable management
 
 ## AI & Machine Learning
-- **google-generativeai 0.8.3** - Google Gemini API client
-- **Google Gemini 3 Pro Preview** - Large language model with 1M token context
+- **google-genai 1.16.1** - Google Gemini API client
+- **Google Gemini 2.5 Pro** - Configured analysis model
 - **Multimodal AI** - Text, image, and document analysis capabilities
 
 ## Document Processing
@@ -39,9 +39,13 @@
 - **PyYAML 6.0** - YAML configuration file parsing
 
 ## Databases & Caching
-- **PostgreSQL 16** - Relational database for persistent storage
+
+The following clients and local Compose services are available, but the current
+application keeps analysis sessions, results, and rate-limit state in memory.
+
+- **PostgreSQL 16** - Local Compose database for future shared persistence
 - **psycopg2-binary 2.9** - PostgreSQL database adapter
-- **Redis 7** - In-memory cache for session management and real-time status
+- **Redis 7** - Local Compose cache for future shared state
 - **redis 7.1** - Redis Python client
 
 ## Background Tasks & Async
@@ -50,11 +54,11 @@
 - **httpx 0.28** - Async HTTP client
 
 ## Security & Authentication
-- **python-jose 3.3** - JSON Web Token (JWT) implementation
-- **passlib 1.7** - Password hashing with bcrypt support
+- **Web Crypto API** - PBKDF2 credential verification and HMAC-signed frontend sessions
+- **Local security modules** - DLP, prompt-injection detection, output validation, rate limiting, and audit events
 
 ## Standards & Tools
-- **OSCAL-CLI (@oscal/cli)** - NIST OSCAL validation tool (npm package)
+- **OSCAL validation adapter** - Uses an installed `oscal-cli` executable when available and fails closed otherwise
 - **OSCAL 1.2.0** - Open Security Controls Assessment Language schema
 - **NIST 800-53 Rev 5** - Security and privacy controls catalog (JSON format)
 

@@ -13,12 +13,6 @@ TRACE/
 │   ├── CHECKLIST.md                # Project completion checklist
 │   └── LICENSE                     # MIT License
 │
-├── 🔒 .internal/                   # Internal planning docs (gitignored)
-│   ├── Architecture.md             # System architecture details
-│   ├── Gemini_Integration_Description.md  # How we use Gemini
-│   ├── Project_Timeline.md         # Development timeline
-│   └── Demo_Video_Script.md        # Demo script
-│
 ├── 🐍 backend/                     # Python FastAPI Backend
 │   ├── app/
 │   │   ├── __init__.py            # Package initialization
@@ -27,24 +21,29 @@ TRACE/
 │   │   ├── models.py              # Pydantic models (OSCAL, Controls, Gaps)
 │   │   │
 │   │   ├── services/
-│   │   │   ├── __init__.py
-│   │   │   └── gemini_service.py  # Multi-agent AI system
+│   │   │   ├── baseline_service.py
+│   │   │   ├── nist_catalog_service.py
+│   │   │   ├── oscal_validator.py
+│   │   │   └── gemini_service.py  # Multi-agent AI workflow
 │   │   │       ├── Agent 1: Evidence Analyzer
 │   │   │       ├── Agent 2: Control Mapper & Gap Analyzer
 │   │   │       ├── Agent 3: OSCAL Generator
-│   │   │       └── Agent 4: Remediation Planner
+│   │   │       ├── Agent 4: NIST Validator
+│   │   │       └── Agent 5: Remediation Planner
+│   │   ├── security/              # DLP, validation, rate limits, audit
 │   │   │
 │   │   └── utils/
 │   │       ├── __init__.py
 │   │       └── document_processor.py  # PDF, DOCX, image, config processing
 │   │
 │   ├── requirements.txt           # Python dependencies
-│   ├── Dockerfile                 # Backend container
-│   └── .env.example              # Environment template
+│   └── Dockerfile                 # Backend container
 │
 ├── ⚛️  frontend/                   # Next.js React Frontend
 │   ├── app/
 │   │   ├── page.tsx              # Main application page
+│   │   ├── login/page.tsx        # Login page
+│   │   ├── api/auth/             # Session API routes
 │   │   ├── layout.tsx            # Root layout
 │   │   └── globals.css           # Global styles
 │   │
@@ -58,8 +57,9 @@ TRACE/
 │   ├── tailwind.config.js        # Tailwind CSS config
 │   ├── postcss.config.js         # PostCSS config
 │   ├── next.config.js            # Next.js configuration
-│   ├── Dockerfile                # Frontend container
-│   └── .env.local.example        # Environment template
+│   ├── proxy.ts                  # Route authentication boundary
+│   ├── public/brand/             # Optimized TRACE assets
+│   └── Dockerfile                # Frontend container
 │
 ├── 🐳 docker-compose.yml          # Full stack deployment
 │   ├── Backend service
@@ -68,7 +68,6 @@ TRACE/
 │   └── Redis cache
 │
 └── .gitignore                     # Git ignore rules
-    ├── .internal/
     ├── .env files
     ├── __pycache__/
     ├── node_modules/
@@ -188,7 +187,7 @@ ResultsDashboard Display
 
 ### Backend (Python)
 - **FastAPI**: Web framework
-- **google-generativeai**: Gemini SDK
+- **google-genai**: Gemini SDK
 - **PyPDF2, pdfplumber**: PDF processing
 - **python-docx**: Word documents
 - **Pillow**: Image processing
@@ -208,8 +207,8 @@ ResultsDashboard Display
 ## 🚀 Getting Started
 
 1. **Clone or navigate to project**
-2. **Set up backend** (see [QUICKSTART.md](QUICKSTART.md))
-3. **Set up frontend** (see [QUICKSTART.md](QUICKSTART.md))
+2. **Set up backend** (see [QUICKSTART.md](../QUICKSTART.md))
+3. **Set up frontend** (see [QUICKSTART.md](../QUICKSTART.md))
 4. **Get Google AI API key**
 5. **Run both services**
 6. **Upload test files**
@@ -217,11 +216,11 @@ ResultsDashboard Display
 
 ## 📖 Documentation Navigation
 
-- **New Users**: Start with [QUICKSTART.md](QUICKSTART.md)
+- **New Users**: Start with [QUICKSTART.md](../QUICKSTART.md)
 - **Developers**: Read [SUMMARY.md](SUMMARY.md) and [API.md](API.md)
 - **Testers**: Follow [TESTING.md](TESTING.md)
 - **DevOps**: Consult [DEPLOYMENT.md](DEPLOYMENT.md)
-- **Architects**: Review [.internal/Architecture.md](.internal/Architecture.md)
+- **Architects**: Review [SUMMARY.md](SUMMARY.md) and [TECH_STACK.md](TECH_STACK.md)
 
 ## ✅ Quality Indicators
 
@@ -238,6 +237,6 @@ ResultsDashboard Display
 
 **Project Status**: ✅ Complete and Production-Ready
 
-**Technologies**: Python • FastAPI • Next.js • React • TypeScript • Google Gemini 3
+**Technologies**: Python • FastAPI • Next.js • React • TypeScript • Google Gemini 2.5 Pro
 
 **Purpose**: AI-powered compliance automation for NIST 800-53 and OSCAL

@@ -7,6 +7,7 @@ REGION="${REGION:-us-central1}"
 REPOSITORY="${REPOSITORY:-trace}"
 BACKEND_SERVICE="${BACKEND_SERVICE:-trace-backend}"
 FRONTEND_SERVICE="${FRONTEND_SERVICE:-trace-frontend}"
+ADDITIONAL_ALLOWED_ORIGINS="${ADDITIONAL_ALLOWED_ORIGINS:-}"
 RUNTIME_SERVICE_ACCOUNT="trace-runtime@${PROJECT_ID}.iam.gserviceaccount.com"
 TAG="${TAG:-$(date -u +%Y%m%d-%H%M%S)}"
 REGISTRY="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}"
@@ -57,6 +58,8 @@ ensure_secret() {
 
 ensure_secret trace-google-ai-api-key
 ensure_secret trace-secret-key
+ensure_secret trace-analysis-api-key
+ensure_secret trace-frontend-auth-secret
 
 if [[ -n "${GOOGLE_AI_API_KEY:-}" ]]; then
   printf '%s' "${GOOGLE_AI_API_KEY}" | \
@@ -72,11 +75,21 @@ if [[ -z "$(gcloud secrets versions list trace-google-ai-api-key --filter='state
 fi
 
 if [[ -z "$(gcloud secrets versions list trace-secret-key --filter='state=ENABLED' --limit=1 --format='value(name)')" ]]; then
-  openssl rand -hex 32 | \
+  openssl rand -hex 32 | tr -d '\n' | \
     gcloud secrets versions add trace-secret-key --data-file=- >/dev/null
 fi
 
-for secret_name in trace-google-ai-api-key trace-secret-key; do
+if [[ -z "$(gcloud secrets versions list trace-analysis-api-key --filter='state=ENABLED' --limit=1 --format='value(name)')" ]]; then
+  openssl rand -hex 32 | tr -d '\n' | \
+    gcloud secrets versions add trace-analysis-api-key --data-file=- >/dev/null
+fi
+
+if [[ -z "$(gcloud secrets versions list trace-frontend-auth-secret --filter='state=ENABLED' --limit=1 --format='value(name)')" ]]; then
+  openssl rand -hex 32 | tr -d '\n' | \
+    gcloud secrets versions add trace-frontend-auth-secret --data-file=- >/dev/null
+fi
+
+for secret_name in trace-google-ai-api-key trace-secret-key trace-analysis-api-key trace-frontend-auth-secret; do
   gcloud secrets add-iam-policy-binding "${secret_name}" \
     --member "serviceAccount:${RUNTIME_SERVICE_ACCOUNT}" \
     --role roles/secretmanager.secretAccessor >/dev/null
@@ -98,7 +111,7 @@ gcloud run deploy "${BACKEND_SERVICE}" \
   --concurrency 8 \
   --max-instances 1 \
   --set-env-vars "ENVIRONMENT=production,DEBUG=False,GEMINI_MODEL=gemini-2.5-pro,DATABASE_URL=unused,REDIS_URL=unused,GCS_PROJECT_ID=${PROJECT_ID},ALLOWED_ORIGINS=https://placeholder.invalid" \
-  --set-secrets "GOOGLE_AI_API_KEY=trace-google-ai-api-key:latest,SECRET_KEY=trace-secret-key:latest"
+  --set-secrets "GOOGLE_AI_API_KEY=trace-google-ai-api-key:latest,SECRET_KEY=trace-secret-key:latest,ANALYSIS_API_KEY=trace-analysis-api-key:latest"
 
 BACKEND_URL="$(gcloud run services describe "${BACKEND_SERVICE}" --region "${REGION}" --format='value(status.url)')"
 
@@ -117,14 +130,20 @@ gcloud run deploy "${FRONTEND_SERVICE}" \
   --cpu 1 \
   --memory 512Mi \
   --concurrency 80 \
-  --max-instances 5
+  --max-instances 5 \
+  --set-env-vars "TRACE_AUTH_USERNAME=Treasury26,TRACE_AUTH_PASSWORD_HASH=57e7e10d40c6698d17e2eb927d4d0c161b9124b12b2f667547e1f9972aed0bf7" \
+  --set-secrets "TRACE_AUTH_SECRET=trace-frontend-auth-secret:latest"
 
 FRONTEND_URL="$(gcloud run services describe "${FRONTEND_SERVICE}" --region "${REGION}" --format='value(status.url)')"
+ALLOWED_ORIGINS="${FRONTEND_URL}"
+if [[ -n "${ADDITIONAL_ALLOWED_ORIGINS}" ]]; then
+  ALLOWED_ORIGINS="${ALLOWED_ORIGINS},${ADDITIONAL_ALLOWED_ORIGINS}"
+fi
 
-echo "Restricting backend CORS to ${FRONTEND_URL}..."
+echo "Restricting backend CORS to ${ALLOWED_ORIGINS}..."
 gcloud run services update "${BACKEND_SERVICE}" \
   --region "${REGION}" \
-  --update-env-vars "ALLOWED_ORIGINS=${FRONTEND_URL}" >/dev/null
+  --update-env-vars "^@^ALLOWED_ORIGINS=${ALLOWED_ORIGINS}" >/dev/null
 
 echo
 echo "TRACE deployment complete"

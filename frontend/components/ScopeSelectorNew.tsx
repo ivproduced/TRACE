@@ -50,6 +50,14 @@ interface ScopeSelectorProps {
   apiBaseUrl?: string
 }
 
+/**
+ * Lets the user configure what to assess before uploading evidence: either a
+ * predefined scope/baseline template, or a custom selection of control
+ * families/individual controls, plus the assessment depth mode
+ * (quick/smart/deep). Fetches available control families and predefined
+ * scopes from the backend, live-estimates token/time/cost as the scope
+ * changes, and reports the resulting `AssessmentScope` up via `onScopeChange`.
+ */
 export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://localhost:8000" }: ScopeSelectorProps) {
   const [workflowMode, setWorkflowMode] = useState<'custom' | 'template'>('custom')
   const [baseline, setBaseline] = useState<string>("all") // Custom mode starts with full catalog
@@ -62,70 +70,46 @@ export default function ScopeSelector({ onScopeChange, apiBaseUrl = "http://loca
   const [controlFamilies, setControlFamilies] = useState<ControlFamily[]>([])
   const [predefinedScopes, setPredefinedScopes] = useState<Record<string, PredefinedScope>>({})
   const [estimate, setEstimate] = useState<ProcessingEstimate | null>(null)
-  const [isLoading, setIsLoading] = useState(false) // TEMP: Changed to false to test client-side rendering
+  const [isLoading, setIsLoading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Load control families and predefined scopes on mount
   useEffect(() => {
     const loadData = async () => {
-      console.log("=" .repeat(60))
-      console.log("[ScopeSelector] 🚀 STARTING DATA LOAD")
-      console.log("[ScopeSelector] API Base URL:", apiBaseUrl)
-      console.log("=" .repeat(60))
-      
       try {
         const familiesUrl = `${apiBaseUrl}/api/control-families`
         const scopesUrl = `${apiBaseUrl}/api/predefined-scopes`
-        
-        console.log("[ScopeSelector] 📡 Fetching from:")
-        console.log("  - Families:", familiesUrl)
-        console.log("  - Scopes:", scopesUrl)
-        
+
         const [familiesRes, scopesRes] = await Promise.all([
           fetch(familiesUrl),
           fetch(scopesUrl)
         ])
-        
-        console.log("[ScopeSelector] ✅ Families response:", familiesRes.status, familiesRes.ok)
-        console.log("[ScopeSelector] ✅ Scopes response:", scopesRes.status, scopesRes.ok)
-        
+
         if (!familiesRes.ok) {
           throw new Error(`Families API returned ${familiesRes.status}: ${familiesRes.statusText}`)
         }
         if (!scopesRes.ok) {
           throw new Error(`Scopes API returned ${scopesRes.status}: ${scopesRes.statusText}`)
         }
-        
+
         const familiesData = await familiesRes.json()
         const scopesData = await scopesRes.json()
-        
-        console.log("[ScopeSelector] 📊 Found", familiesData.families?.length || 0, "families")
-        console.log("[ScopeSelector] 📋 Families:", familiesData.families?.map((f: any) => f.code).join(", "))
-        
+
         // Just set families without loading controls - will load lazily
         const familiesWithoutControls = (familiesData.families || []).map((family: ControlFamily) => ({
           ...family,
           controls: []
         }))
-        
-        console.log("[ScopeSelector] 🎯 Initialized", familiesWithoutControls.length, "families (controls will load lazily)")
+
         setControlFamilies(familiesWithoutControls)
         setPredefinedScopes(scopesData.scopes || {})
         setIsLoading(false)
-        console.log("[ScopeSelector] ✨ DATA LOAD COMPLETE!")
-        console.log("=" .repeat(60))
       } catch (error) {
-        console.error("=" .repeat(60))
-        console.error("[ScopeSelector] ❌ ERROR LOADING SCOPE DATA")
-        console.error("[ScopeSelector] Error details:", error)
-        console.error("[ScopeSelector] Error message:", (error as Error).message)
-        console.error("[ScopeSelector] Stack:", (error as Error).stack)
-        console.error("=" .repeat(60))
+        console.error("[ScopeSelector] Failed to load scope data:", error)
         setIsLoading(false)
       }
     }
-    
-    console.log("[ScopeSelector] 🔄 useEffect triggered, calling loadData()")
+
     loadData()
   }, [apiBaseUrl])
 

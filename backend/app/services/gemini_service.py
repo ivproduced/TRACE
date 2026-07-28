@@ -1,11 +1,23 @@
+"""
+GeminiService: wraps the Google Gemini API (google-genai SDK) and implements
+the 5-agent NIST 800-53 compliance workflow used by the backend pipeline:
+evidence analysis, control mapping/gap-finding, OSCAL artifact generation,
+NIST requirement validation, and remediation planning. Includes prompt
+construction, batching/prioritization strategies for cost control, response
+parsing/fallback handling, and integration with prompt-injection defense,
+output validation, and DLP redaction.
+"""
 import asyncio
+import contextvars
 import re
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from typing import List, Dict, Any, Optional
 import json
 import base64
 import uuid
 import logging
+from dataclasses import dataclass
 from datetime import datetime
 
 from app.config import get_settings
@@ -18,28 +30,66 @@ from app.services.nist_catalog_service import get_nist_catalog_service
 from app.services.oscal_validator import get_oscal_validator_service
 from app.security.prompt_injection import PromptInjectionDefense
 from app.security.output_validator import LLMOutputValidator
+from app.security.dlp import DLPRedactor
 from app.security.audit_logger import get_audit_logger
 
 logger = logging.getLogger("trace.gemini_service")
 audit = get_audit_logger()
 
 
+class ModelCallBudgetExceeded(RuntimeError):
+    """Raised when an analysis attempts to exceed its model-call budget."""
+
+
+@dataclass
+class ModelCallBudget:
+    """
+    Tracks how many Gemini API calls a single analysis session has used so
+    far, so `GeminiService` can stop making calls once `limit` is reached
+    (protects against unbounded cost/latency from adversarial or oversized
+    uploads). One instance is created per session via `begin_call_budget`.
+    """
+    limit: int
+    used: int = 0
+    exhausted: bool = False
+
+    def claim(self) -> None:
+        """Consume one call from the budget; raise ModelCallBudgetExceeded once the limit is reached."""
+        if self.used >= self.limit:
+            self.exhausted = True
+            raise ModelCallBudgetExceeded(
+                f"Model call budget exhausted after {self.limit} calls."
+            )
+        self.used += 1
+
+
+# Per-session budget, stored in a ContextVar so concurrent asyncio tasks
+# processing different sessions don't share (or clobber) each other's budget.
+_call_budget: contextvars.ContextVar[Optional[ModelCallBudget]] = contextvars.ContextVar(
+    "trace_model_call_budget",
+    default=None,
+)
+
+
 class GeminiService:
-    """Google Gemini AI service for multi-agent compliance analysis (Enhanced with Gemini 3 reasoning)"""
-    
+    """
+    Wraps the Google Gemini API client and implements the 5-agent compliance
+    workflow (evidence analysis, control mapping, OSCAL generation, NIST
+    validation, remediation planning), including prompt construction,
+    response parsing, batching/prioritization for cost control, and
+    security controls (prompt-injection defense, output validation, DLP).
+    """
+
     def __init__(self):
+        """Create the Gemini client and load NIST/OSCAL helper services used to build prompts and validate output."""
         self.settings = get_settings()
-        genai.configure(api_key=self.settings.google_ai_api_key)
-        
-        # Use Gemini 3 with thinking/reasoning mode
-        self.model = genai.GenerativeModel(
-            self.settings.gemini_model,
-            generation_config={
-                "temperature": 0.7,
-                "top_p": 0.95,
-                "top_k": 40,
-                "max_output_tokens": 8192,
-            }
+        self.client = genai.Client(api_key=self.settings.google_ai_api_key)
+        self.model_name = self.settings.gemini_model
+        self.generation_config = types.GenerateContentConfig(
+            temperature=0.7,
+            top_p=0.95,
+            top_k=40,
+            max_output_tokens=8192,
         )
         
         # Semaphore to cap concurrent Gemini API calls (respects max_concurrent_batches setting)
@@ -48,6 +98,49 @@ class GeminiService:
         # Initialize NIST catalog service
         self.nist_service = get_nist_catalog_service()
         self.oscal_validator = get_oscal_validator_service()
+
+    def begin_call_budget(self, limit: int) -> ModelCallBudget:
+        """Set the model-call budget for the current analysis task context."""
+        budget = ModelCallBudget(limit=max(1, limit))
+        _call_budget.set(budget)
+        return budget
+
+    async def _generate_content(self, content: Any):
+        """
+        Single choke point for all Gemini API calls: claims one unit from the
+        active session's call budget (raising if exhausted), normalizes
+        `content` into SDK-friendly parts, and issues the async generate_content request.
+        """
+        budget = _call_budget.get()
+        if budget is not None:
+            budget.claim()
+        normalized_content = self._normalize_content(content)
+        return await self.client.aio.models.generate_content(
+            model=self.model_name,
+            contents=normalized_content,
+            config=self.generation_config,
+        )
+
+    @staticmethod
+    def _normalize_content(content: Any) -> Any:
+        """
+        Convert any {data, mime_type} dicts in a content list into
+        `types.Part.from_bytes` objects expected by the genai SDK, leaving
+        plain strings/other parts untouched.
+        """
+        if not isinstance(content, list):
+            return content
+
+        normalized = []
+        for part in content:
+            if isinstance(part, dict) and {"data", "mime_type"} <= part.keys():
+                normalized.append(types.Part.from_bytes(
+                    data=part["data"],
+                    mime_type=part["mime_type"],
+                ))
+            else:
+                normalized.append(part)
+        return normalized
         
     def _encode_image(self, image_data: bytes) -> str:
         """Encode image data to base64"""
@@ -136,9 +229,9 @@ class GeminiService:
             )
             
             # Call Gemini with structured output
-            print(f"🔄 GEMINI API CALL: validate_controls_batch ({len(batch)} controls)")
-            response = await self.model.generate_content_async(prompt)
-            print(f"✅ GEMINI API RESPONSE: {len(response.text)} chars")
+            logger.info("Gemini API call: validate_controls_batch (%d controls)", len(batch))
+            response = await self._generate_content(prompt)
+            logger.info("Gemini API response: %d chars", len(response.text))
             batch_results = self._parse_batch_validation_response(response.text, batch, batch_requirements)
             
             results.extend(batch_results)
@@ -155,7 +248,10 @@ class GeminiService:
         # Summarize evidence
         evidence_summary = []
         for artifact in evidence_artifacts[:5]:  # Limit to 5 most relevant
-            evidence_summary.append(f"- {artifact.filename}: {artifact.content_summary[:100]}")
+            evidence_summary.append(
+                f"- {PromptInjectionDefense.wrap_filename(artifact.filename)}: "
+                f"{PromptInjectionDefense.wrap(artifact.content_summary[:100], 'evidence_summary')}"
+            )
         
         # Build control requirements
         controls_section = []
@@ -165,7 +261,7 @@ class GeminiService:
 Statement: {req['statement'][:200]}...
 """)
         
-        prompt = f"""Validate NIST 800-53 controls against evidence. Respond in JSON only.
+        prompt = f"""{PromptInjectionDefense.build_system_preamble()}Validate NIST 800-53 controls against evidence. Respond in JSON only.
 
 Evidence:
 {chr(10).join(evidence_summary)}
@@ -206,13 +302,26 @@ Response format (JSON only, no markdown):
             results = []
             
             for validation in data.get("validations", []):
+                control_id = LLMOutputValidator.validate_control_id(validation.get("control_id"))
+                if control_id is None or control_id not in control_ids:
+                    continue
                 results.append(NISTValidationResult(
-                    control_id=validation["control_id"],
-                    control_title=validation.get("control_title", batch_requirements.get(validation["control_id"], {}).get("title", "Unknown")),
-                    is_valid=validation["is_valid"],
-                    coverage_score=float(validation["coverage_score"]),
-                    requirements_met=validation.get("requirements_met", []),
-                    requirements_not_met=validation.get("requirements_not_met", []),
+                    control_id=control_id,
+                    control_title=LLMOutputValidator.cap_string(
+                        validation.get("control_title", batch_requirements.get(control_id, {}).get("title", "Unknown")),
+                        "title",
+                    ),
+                    is_valid=validation.get("is_valid") is True,
+                    coverage_score=LLMOutputValidator.validate_score(
+                        validation.get("coverage_score", 0.0),
+                        "coverage_score",
+                    ),
+                    requirements_met=LLMOutputValidator.sanitize_string_list(
+                        validation.get("requirements_met", []),
+                    ),
+                    requirements_not_met=LLMOutputValidator.sanitize_string_list(
+                        validation.get("requirements_not_met", []),
+                    ),
                     recommendations=[]
                 ))
             
@@ -226,7 +335,7 @@ Response format (JSON only, no markdown):
                     is_valid=False,
                     coverage_score=0.0,
                     requirements_met=[],
-                    requirements_not_met=[f"Validation error: {str(e)}"],
+                    requirements_not_met=["Model validation response was invalid; manual review required."],
                     recommendations=[]
                 )
                 for cid in control_ids
@@ -260,11 +369,16 @@ Response format (JSON only, no markdown):
         for i in range(0, len(control_gaps), batch_size):
             batch = control_gaps[i:i + batch_size]
             
-            # Build concise remediation prompt
-            prompt = f"""Generate concise remediation tasks for these control gaps.
+            safe_gaps = chr(10).join([
+                f"- {gap.control_id}: "
+                f"{PromptInjectionDefense.wrap(gap.gap_description[:100], 'gap_description')}"
+                for gap in batch
+            ])
+
+            prompt = f"""{PromptInjectionDefense.build_system_preamble()}Generate concise remediation tasks for these control gaps.
 
 Gaps:
-{chr(10).join([f"- {gap.control_id}: {gap.gap_description[:100]}" for gap in batch])}
+{safe_gaps}
 
 For each gap, provide:
 1. action (string): What to do (max 30 words)
@@ -277,7 +391,7 @@ Response format (JSON only):
   ]
 }}"""
             
-            response = await self.model.generate_content_async(prompt)
+            response = await self._generate_content(prompt)
             batch_tasks = self._parse_batch_remediation_response(response.text, batch)
             tasks.extend(batch_tasks)
         
@@ -302,7 +416,8 @@ Response format (JSON only):
             gap_lookup = {gap.control_id: gap for gap in control_gaps}
             
             for task_data in data.get("tasks", []):
-                gap = gap_lookup.get(task_data["control_id"])
+                control_id = LLMOutputValidator.validate_control_id(task_data.get("control_id"))
+                gap = gap_lookup.get(control_id) if control_id else None
                 if gap:
                     # Map priority string to RiskLevel enum
                     priority_map = {"high": RiskLevel.HIGH, "medium": RiskLevel.MEDIUM, "low": RiskLevel.LOW}
@@ -313,11 +428,11 @@ Response format (JSON only):
                     
                     tasks.append(RemediationTask(
                         task_id=str(uuid.uuid4()),
-                        title=f"Remediate {task_data['control_id']}",
-                        description=task_data["action"],
+                        title=f"Remediate {control_id}",
+                        description=LLMOutputValidator.cap_string(task_data.get("action", ""), "action"),
                         priority=priority,
                         effort_estimate="medium",
-                        related_gaps=[task_data["control_id"]],
+                        related_gaps=[control_id],
                         implementation_guide=impl_guide,
                         code_snippets=[],
                         verification_steps=verification
@@ -382,7 +497,8 @@ Findings: (max 20 words)"""
         elif mode == "concise":
             # 800 tokens: Focused analysis
             evidence_summary = "\n".join([
-                f"- {a.filename}: {a.summary[:80]}"
+                f"- {PromptInjectionDefense.wrap_filename(a.filename)}: "
+                f"{PromptInjectionDefense.wrap(a.content_summary[:80], 'evidence_summary')}"
                 for a in evidence_artifacts[:3]
             ])
             
@@ -409,7 +525,9 @@ Provide concise JSON response."""
         else:  # detailed mode
             # 2000 tokens: Full deep analysis
             evidence_details = "\n".join([
-                f"--- {a.filename} ---\n{a.summary}\nControls: {', '.join([c.control_id for c in a.controls_identified][:5])}"
+                f"--- {PromptInjectionDefense.wrap_filename(a.filename)} ---\n"
+                f"{PromptInjectionDefense.wrap(a.content_summary, 'evidence_summary')}\n"
+                f"Controls: {', '.join(a.controls_mentioned[:5])}"
                 for a in evidence_artifacts[:5]
             ])
             
@@ -506,7 +624,7 @@ Provide comprehensive JSON response with detailed analysis."""
         )
         
         # Call Gemini
-        response = await self.model.generate_content_async(prompt)
+        response = await self._generate_content(prompt)
         results = self._parse_batch_validation_response(response.text, control_ids, batch_requirements)
         
         return results
@@ -550,7 +668,10 @@ Provide comprehensive JSON response with detailed analysis."""
         # Summarize evidence
         evidence_summary = []
         for artifact in evidence_artifacts[:5]:
-            evidence_summary.append(f"- {artifact.filename}: {artifact.content_summary[:100]}")
+            evidence_summary.append(
+                f"- {PromptInjectionDefense.wrap_filename(artifact.filename)}: "
+                f"{PromptInjectionDefense.wrap(artifact.content_summary[:100], 'evidence_summary')}"
+            )
         
         # Build control requirements with family context
         controls_section = []
@@ -560,7 +681,7 @@ Provide comprehensive JSON response with detailed analysis."""
 Statement: {req['statement'][:200]}...
 """)
         
-        prompt = f"""Validate NIST 800-53 {family_code} ({family_info['name']}) family controls against evidence.
+        prompt = f"""{PromptInjectionDefense.build_system_preamble()}Validate NIST 800-53 {family_code} ({family_info['name']}) family controls against evidence.
 
 FAMILY CONTEXT:
 The {family_code} family focuses on {family_info['focus']}. When validating these controls, 
@@ -614,7 +735,18 @@ Response format (JSON only, no markdown):
                 file_data.get("filename", "unknown")
             )
             raw_text = file_data.get("text", "") or ""
-            safe_text, text_suspicious = PromptInjectionDefense.sanitize(raw_text, "document_text")
+            dlp_result = DLPRedactor.redact(raw_text)
+            safe_text, text_suspicious = PromptInjectionDefense.sanitize(
+                dlp_result.text,
+                "document_text",
+            )
+
+            if dlp_result.redaction_count:
+                audit.dlp_redaction(
+                    session_id="batch",
+                    filename=safe_filename,
+                    findings=dlp_result.findings,
+                )
 
             if text_suspicious:
                 audit.prompt_injection_detected(
@@ -653,7 +785,7 @@ Filename: {safe_filename}
 
             audit.llm_call("batch", "evidence_analyzer", sum(len(p) if isinstance(p, str) else 0 for p in parts))
             async with self._semaphore:
-                response = await self.model.generate_content_async(parts)
+                response = await self._generate_content(parts)
             analysis = response.text
             audit.llm_call("batch", "evidence_analyzer", 0, len(analysis))
 
@@ -787,7 +919,7 @@ Return ONLY the JSON object, no additional text."""
         try:
             audit.llm_call("session", "control_mapper", len(prompt))
             async with self._semaphore:
-                response = await self.model.generate_content_async(prompt)
+                response = await self._generate_content(prompt)
             analysis = response.text
             audit.llm_call("session", "control_mapper", 0, len(analysis))
 
@@ -816,15 +948,15 @@ Return ONLY the JSON object, no additional text."""
         Agent 3: OSCAL Generator
         Generate valid OSCAL SSP components and POA&M entries
         """
-        # Summaries here come from trusted internal data (already validated by Agent 2)
-        # but we still cap lengths to guard against oversized prompts.
         mappings_summary = "\n".join([
-            f"- {m.control_id}: {m.implementation_status} - {m.implementation_description[:100]}"
+            f"- {m.control_id}: {m.implementation_status} - "
+            f"{PromptInjectionDefense.wrap(m.implementation_description[:100], 'implementation_description')}"
             for m in control_mappings
         ])
 
         gaps_summary = "\n".join([
-            f"- {g.control_id} ({g.risk_level}): {g.gap_description[:100]}"
+            f"- {g.control_id} ({g.risk_level}): "
+            f"{PromptInjectionDefense.wrap(g.gap_description[:100], 'gap_description')}"
             for g in control_gaps
         ])
 
@@ -859,7 +991,7 @@ Generate valid OSCAL JSON structures following the OSCAL 1.2.0 specification.
         try:
             audit.llm_call("session", "oscal_generator", len(prompt))
             async with self._semaphore:
-                response = await self.model.generate_content_async(prompt)
+                response = await self._generate_content(prompt)
             audit.llm_call("session", "oscal_generator", 0, len(response.text))
 
             components = self._parse_oscal_components(control_mappings, evidence_artifacts)
@@ -880,13 +1012,12 @@ Generate valid OSCAL JSON structures following the OSCAL 1.2.0 specification.
         Agent 4: Remediation Planner
         Generate actionable remediation tasks with code snippets
         """
-        # Gap data is internal (validated by Agent 2) but we still cap lengths.
         gaps_detail = "\n\n".join([
             f"Gap {idx+1}:\n"
             f"Control: {gap.control_id} - {LLMOutputValidator.cap_string(gap.control_name, 'title')}\n"
             f"Risk: {gap.risk_level}\n"
-            f"Description: {LLMOutputValidator.cap_string(gap.gap_description, 'gap_description')}\n"
-            f"Recommended: {', '.join(gap.recommended_actions[:5])}"
+            f"Description: {PromptInjectionDefense.wrap(LLMOutputValidator.cap_string(gap.gap_description, 'gap_description'), 'gap_description')}\n"
+            f"Recommended: {PromptInjectionDefense.wrap(', '.join(gap.recommended_actions[:5]), 'recommended_actions')}"
             for idx, gap in enumerate(control_gaps)
         ])
 
@@ -938,7 +1069,7 @@ Return ONLY valid JSON, no markdown code blocks.
         try:
             audit.llm_call("session", "remediation_planner", len(prompt))
             async with self._semaphore:
-                response = await self.model.generate_content_async(prompt)
+                response = await self._generate_content(prompt)
             remediation_content = response.text
             audit.llm_call("session", "remediation_planner", 0, len(remediation_content))
 
@@ -1030,8 +1161,9 @@ Return ONLY valid JSON, no markdown code blocks.
             return mappings
 
         except json.JSONDecodeError:
-            logger.warning("Failed to parse JSON response for control mappings; falling back to regex.")
-            return self._parse_control_mappings(analysis, evidence_artifacts)
+            logger.warning("Failed to parse JSON response for control mappings; rejecting response.")
+            audit.output_validation_failure("session", "control_mapper", "invalid_json")
+            return []
 
     def _parse_control_mappings(
         self,
@@ -1108,8 +1240,9 @@ Return ONLY valid JSON, no markdown code blocks.
             return gaps
 
         except json.JSONDecodeError:
-            logger.warning("Failed to parse JSON for gaps; falling back to defaults.")
-            return self._parse_control_gaps(analysis)
+            logger.warning("Failed to parse JSON response for control gaps; rejecting response.")
+            audit.output_validation_failure("session", "gap_analyzer", "invalid_json")
+            return []
 
     def _parse_control_gaps(self, analysis: str) -> List[ControlGap]:
         """Legacy fallback parser for control gaps"""
@@ -1350,11 +1483,12 @@ Return ONLY valid JSON, no markdown code blocks.
                 if art.id in mapping.evidence_ids
             ]
             evidence_summary = "\n".join([
-                f"- {art.filename}: {art.content_summary}"
+                f"- {PromptInjectionDefense.wrap_filename(art.filename)}: "
+                f"{PromptInjectionDefense.wrap(art.content_summary, 'evidence_summary')}"
                 for art in control_evidence
             ])
 
-            prompt = f"""You are a NIST 800-53 Rev 5 compliance validator.
+            prompt = f"""{PromptInjectionDefense.build_system_preamble()}You are a NIST 800-53 Rev 5 compliance validator.
 
 **NIST CONTROL: {control_requirements['control_id']} - {control_requirements['title']}**
 
@@ -1385,26 +1519,55 @@ Analyze the evidence and determine:
 4. What assessment methods were used (Examine/Interview/Test)?
 5. What additional evidence or actions are needed?
 
-Provide a structured assessment with specific citations from the NIST guidance.
+Return ONLY valid JSON in this format:
+{{
+    "is_valid": false,
+    "coverage_score": 0.0,
+    "requirements_met": [],
+    "requirements_not_met": ["Specific unmet requirement"],
+    "recommendations": ["Specific additional evidence or action"]
+}}
 """
 
             async with self._semaphore:
-                response = await self.model.generate_content_async(prompt)
+                response = await self._generate_content(prompt)
             analysis = response.text
+
+            try:
+                validation_data = json.loads(analysis.strip().removeprefix("```json").removesuffix("```").strip())
+            except (json.JSONDecodeError, AttributeError):
+                audit.output_validation_failure("session", "nist_validator", "invalid_json")
+                validation_data = {
+                    "is_valid": False,
+                    "coverage_score": 0.0,
+                    "requirements_met": [],
+                    "requirements_not_met": ["Model validation response was invalid; manual review required."],
+                    "recommendations": ["Perform manual validation against the NIST control requirements."],
+                }
 
             return NISTValidationResult(
                 control_id=mapping.control_id,
                 control_title=control_requirements['title'],
-                is_valid=mapping.implementation_status == "implemented",
-                coverage_score=mapping.confidence_score,
-                requirements_met=self._extract_met_requirements(analysis),
-                requirements_not_met=self._extract_unmet_requirements(analysis),
-                recommendations=self._extract_recommendations(analysis),
+                is_valid=validation_data.get("is_valid") is True,
+                coverage_score=LLMOutputValidator.validate_score(
+                    validation_data.get("coverage_score", 0.0),
+                    "coverage_score",
+                ),
+                requirements_met=LLMOutputValidator.sanitize_string_list(
+                    validation_data.get("requirements_met", []),
+                ),
+                requirements_not_met=LLMOutputValidator.sanitize_string_list(
+                    validation_data.get("requirements_not_met", []),
+                ),
+                recommendations=LLMOutputValidator.sanitize_string_list(
+                    validation_data.get("recommendations", []),
+                ),
                 nist_guidance_applied=True
             )
 
         except Exception as e:
-            print(f"Error validating control {mapping.control_id}: {e}")
+            # Swallow per-control validation errors so one bad response doesn't fail the whole batch.
+            logger.warning("Error validating control %s: %s", mapping.control_id, e)
             return None
     
     async def generate_recommendations_with_reasoning(
@@ -1457,13 +1620,13 @@ Use deep reasoning and step-by-step thinking to analyze this compliance gap and 
 {', '.join(control_requirements.get('related_controls', [])[:5])}
 
 **IDENTIFIED GAP:**
-{gap.gap_description}
+{PromptInjectionDefense.wrap(gap.gap_description, 'gap_description')}
 
 **Risk Level:** {gap.risk_level}
 **Risk Score:** {gap.risk_score}/100
 
 **Current Assessment:**
-{validation.requirements_not_met if validation else 'Assessment pending'}
+{PromptInjectionDefense.wrap(str(validation.requirements_not_met), 'current_assessment') if validation else 'Assessment pending'}
 
 ---
 
@@ -1499,17 +1662,27 @@ Using deep, step-by-step reasoning:
 """
 
             async with self._semaphore:
-                response = await self.model.generate_content_async(prompt)
+                response = await self._generate_content(prompt)
             recommendation_content = response.text
 
             if gap.control_id in ["AC-1", "AC-2"]:
                 impl_guide = self._generate_fallback_implementation_guide(gap)
                 verification_steps = self._generate_fallback_verification_steps(gap)
-                code_snippets = self._extract_code_snippets(recommendation_content)
+                code_snippets = LLMOutputValidator.sanitize_code_snippets(
+                    self._extract_code_snippets(recommendation_content)
+                )
             else:
-                impl_guide = self._extract_implementation_guide(recommendation_content)
-                code_snippets = self._extract_code_snippets(recommendation_content)
-                verification_steps = self._extract_verification_steps(recommendation_content)
+                impl_guide = LLMOutputValidator.cap_string(
+                    self._extract_implementation_guide(recommendation_content),
+                    "implementation_guide",
+                )
+                code_snippets = LLMOutputValidator.sanitize_code_snippets(
+                    self._extract_code_snippets(recommendation_content)
+                )
+                verification_steps = LLMOutputValidator.sanitize_string_list(
+                    self._extract_verification_steps(recommendation_content),
+                    "description",
+                )
 
                 if not impl_guide or len(impl_guide.strip()) < 50:
                     impl_guide = self._generate_fallback_implementation_guide(gap)
@@ -1529,7 +1702,8 @@ Using deep, step-by-step reasoning:
             )
 
         except Exception as e:
-            print(f"Error generating remediation for {gap.control_id}: {e}")
+            # Fall back to a generic remediation task if the AI-generated plan fails to parse.
+            logger.warning("Error generating remediation for %s: %s", gap.control_id, e)
             return RemediationTask(
                 task_id=f"task-{gap.control_id.lower().replace('-', '_')}",
                 title=f"Remediate {gap.control_id}",

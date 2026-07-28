@@ -12,6 +12,8 @@ const RadioGroupContext = React.createContext<{
   onValueChange?: (value: string) => void
 }>({})
 
+// Provides the selected value/setter to descendant RadioGroupItems via context,
+// since native radio inputs don't share state across a controlled React tree.
 const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
   ({ className, value, onValueChange, children, ...props }, ref) => {
     return (
@@ -34,6 +36,7 @@ interface RadioGroupItemProps extends Omit<React.InputHTMLAttributes<HTMLInputEl
   value: string
 }
 
+// A single radio input; reads the shared context to determine `checked` and to notify the group on selection.
 const RadioGroupItem = React.forwardRef<HTMLInputElement, RadioGroupItemProps>(
   ({ className, value, ...props }, ref) => {
     const context = React.useContext(RadioGroupContext)

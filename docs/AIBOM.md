@@ -2,7 +2,7 @@
 
 **Project**: TRACE - Traceable Risk, Artifact & Control Evaluation  
 **Version**: 0.1.0  
-**Generated**: February 5, 2026  
+**Updated**: July 26, 2026
 **License**: MIT  
 **AI Transparency Level**: High
 
@@ -10,7 +10,7 @@
 
 ## 📋 Executive Summary
 
-TRACE is an AI-powered compliance automation system that leverages Google's Gemini 3 Pro Preview model in a multi-agent architecture to analyze security documentation, map controls to NIST 800-53 Rev 5 standards, and generate OSCAL-compliant artifacts.
+TRACE is an AI-assisted compliance automation system that uses Google's Gemini 2.5 Pro model in a multi-agent workflow to analyze security documentation, map controls to NIST 800-53 Rev 5 standards, and generate OSCAL-compliant artifacts.
 
 **AI Risk Classification**: Medium  
 **Data Sensitivity**: High (processes sensitive compliance documentation)  
@@ -25,10 +25,10 @@ TRACE is an AI-powered compliance automation system that leverages Google's Gemi
 
 | Property | Value | Details |
 |----------|-------|---------|
-| **Model Name** | Gemini 3 Pro Preview | Google's latest multimodal AI model |
-| **Model ID** | `gemini-3-pro-preview` | API identifier |
+| **Model Name** | Gemini 2.5 Pro | Configured multimodal analysis model |
+| **Model ID** | `gemini-2.5-pro` | API identifier |
 | **Provider** | Google AI | Via Google Generative AI SDK |
-| **SDK Version** | 0.8.3 | Python client library |
+| **SDK Version** | 1.16.1 | `google-genai` Python client library |
 | **Model Type** | Large Language Model (LLM) | Multimodal (text, images, documents) |
 | **Architecture** | Transformer-based | Proprietary Google architecture |
 | **Training Data** | Google's proprietary dataset | Cutoff date unknown |
@@ -412,9 +412,8 @@ All outputs include confidence scores:
 
 | Date | Model Version | Change | Impact |
 |------|---------------|--------|--------|
-| 2026-02-05 | gemini-3-pro-preview | Initial implementation | Baseline performance |
-| Future | gemini-3-pro (stable) | Production release | Expected accuracy improvement |
-| Future | gemini-2.5 | Next generation | TBD |
+| 2026-02-05 | gemini-2.5-pro | Initial and current implementation | Baseline performance |
+| Future | TBD | Evaluate newer Gemini releases as they reach stable status | TBD |
 
 ### Update Policy
 
@@ -527,7 +526,7 @@ All AI outputs include:
   "confidence": 0.94,
   "reasoning": "Evidence found in access control policy section 3.2...",
   "sources": ["policy.pdf:page12", "config.yaml:line45"],
-  "model_version": "gemini-3-pro-preview"
+  "model_version": "gemini-2.5-pro"
 }
 ```
 

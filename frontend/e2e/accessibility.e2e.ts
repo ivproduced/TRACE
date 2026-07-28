@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { authenticate } from './auth-helper'
 
 const appUrl = process.env.TEST_BASE_URL || 'http://localhost:3000'
 
@@ -12,6 +13,7 @@ async function expectNoWcagViolations(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await authenticate(page, appUrl)
   let statusPolls = 0
 
   await page.route('**/api/control-families', route => route.fulfill({

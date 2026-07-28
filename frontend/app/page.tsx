@@ -1,11 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
 import { FileText, Shield, Sparkles, Zap, Target, Brain } from 'lucide-react'
 import FileUpload from '@/components/FileUpload'
 import ProcessingStatus from '@/components/ProcessingStatus'
 import ResultsDashboard from '@/components/ResultsDashboard'
 import ScopeSelector from '@/components/ScopeSelectorNew'
+import LogoutButton from '@/components/LogoutButton'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
@@ -23,9 +25,16 @@ interface ProcessingEstimate {
   estimated_cost_usd: number
 }
 
+/**
+ * Top-level app page: drives the scope -> upload -> processing -> results
+ * wizard, holding the shared session/assessment state and rendering the
+ * matching child component for the current `stage`.
+ */
 export default function Home() {
+  // Session identifiers returned by /api/analyze once upload starts
   const [sessionId, setSessionId] = useState<string | null>(null)
   const [sessionToken, setSessionToken] = useState<string | null>(null)
+  // Simple 4-stage wizard: choose scope -> upload evidence -> watch progress -> view results
   const [stage, setStage] = useState<'scope' | 'upload' | 'processing' | 'results'>('scope')
   const [results, setResults] = useState<any>(null)
   const [assessmentScope, setAssessmentScope] = useState<AssessmentScope | null>(null)
@@ -69,21 +78,31 @@ export default function Home() {
       <header className="federal-header relative w-full border-b">
         <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-12 lg:px-16 py-6">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-4 sm:gap-5">
-              <div>
-                <div className="federal-seal p-3">
-                  <Shield className="w-8 h-8 text-white" />
-                </div>
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <div className="trace-header-mark">
+                <Image
+                  src="/brand/trace-mark.png"
+                  alt=""
+                  width={388}
+                  height={388}
+                  priority
+                  className="h-full w-full object-contain"
+                />
               </div>
               <div className="min-w-0">
-                <h1 className="text-3xl font-bold text-white tracking-tight mb-0.5">TRACE</h1>
-                <p className="text-sm text-slate-300 font-medium">Traceable Risk, Artifact & Control Evaluation</p>
+                <h1 className="text-2xl font-bold leading-none text-white sm:text-3xl">TRACE</h1>
+                <p className="mt-1 max-w-[22rem] text-xs font-medium leading-snug text-slate-300 sm:text-sm">
+                  Traceable Risk, Artifact &amp; Control Evaluation
+                </p>
               </div>
             </div>
-            <div className="federal-program-mark flex items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-5 border">
-              <Sparkles className="w-5 h-5" />
-              <span className="text-sm font-medium">AI-assisted assessment</span>
-              <span className="text-sm font-bold">Google Gemini</span>
+            <div className="flex items-center gap-2">
+              <div className="federal-program-mark hidden items-center gap-2 border px-4 py-2.5 sm:flex sm:gap-3 sm:px-5">
+                <Sparkles className="w-5 h-5" />
+                <span className="text-sm font-medium">AI-assisted assessment</span>
+                <span className="text-sm font-bold">Google Gemini</span>
+              </div>
+              <LogoutButton />
             </div>
           </div>
         </div>
@@ -139,8 +158,14 @@ export default function Home() {
         <div className="federal-intro mb-8 p-6 sm:p-8 border-l-4">
           <div className="flex flex-col items-start gap-5 sm:flex-row sm:gap-6">
             <div>
-              <div className="federal-intro-icon p-4 border">
-                <Shield className="w-7 h-7" />
+              <div className="federal-intro-icon h-16 w-16 border p-1.5">
+                <Image
+                  src="/brand/trace-mark.png"
+                  alt=""
+                  width={388}
+                  height={388}
+                  className="h-full w-full object-contain"
+                />
               </div>
             </div>
             <div className="flex-1">
@@ -222,7 +247,7 @@ export default function Home() {
               </div>
               <div className="mb-5 p-4 bg-slate-50 border border-slate-300">
                 <p className="text-xs text-slate-700">
-                  <span className="font-semibold text-slate-900">Supported formats:</span> PDF, DOCX, PNG, JPG, JSON, YAML &nbsp;•&nbsp; <span className="font-semibold text-slate-900">Max size:</span> 50MB per file
+                  <span className="font-semibold text-slate-900">Supported formats:</span> PDF, DOCX, JSON, YAML, TXT, Markdown &nbsp;•&nbsp; <span className="font-semibold text-slate-900">Limits:</span> 50MB per file, 100MB combined
                 </p>
               </div>
               <FileUpload 
@@ -283,6 +308,16 @@ export default function Home() {
           />
         )}
       </div>
+
+      <footer className="trace-footer w-full border-t px-4 py-5 sm:px-12 lg:px-16">
+        <Image
+          src="/brand/trace-lockup.png"
+          alt="TRACE - Traceable Risk, Artifact & Control Evaluation"
+          width={1134}
+          height={253}
+          className="h-auto w-full max-w-[18rem]"
+        />
+      </footer>
       </main>
     </>
   )

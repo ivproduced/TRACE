@@ -12,6 +12,7 @@ load_dotenv(os.path.join(os.path.dirname(__file__), '../.env.test'))
 import pytest
 from httpx import AsyncClient
 from httpx import ASGITransport
+from app import main as main_module
 from app.main import app
 
 import asyncio
@@ -56,3 +57,35 @@ async def test_analyze_endpoint():
         files = {"file": ("dummy.txt", b"dummy content")}
         response = await ac.post("/api/analyze", files=files)
         assert response.status_code in (200, 422)
+
+
+@pytest.mark.asyncio
+async def test_production_analyze_requires_access_key(monkeypatch):
+    monkeypatch.setattr(main_module.settings, "environment", "production")
+    monkeypatch.setattr(main_module.settings, "analysis_api_key", "expected-key")
+    transport = ASGITransport(app=app)
+
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        response = await ac.post(
+            "/api/analyze",
+            files={"files": ("evidence.txt", b"evidence", "text/plain")},
+        )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid analysis access key."
+
+
+@pytest.mark.asyncio
+async def test_production_analyze_rejects_wrong_access_key(monkeypatch):
+    monkeypatch.setattr(main_module.settings, "environment", "production")
+    monkeypatch.setattr(main_module.settings, "analysis_api_key", "expected-key")
+    transport = ASGITransport(app=app)
+
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        response = await ac.post(
+            "/api/analyze",
+            headers={"X-Analysis-Key": "wrong-key"},
+            files={"files": ("evidence.txt", b"evidence", "text/plain")},
+        )
+
+    assert response.status_code == 401

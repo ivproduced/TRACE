@@ -207,7 +207,7 @@ Contact: partnerships@eucann.life
 
 ## ✍️ License Text
 
-For the complete legal license text, see [LICENSE](LICENSE).
+For the complete legal license text, see [LICENSE](../LICENSE).
 
 ---
 

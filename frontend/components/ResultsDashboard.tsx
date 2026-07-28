@@ -23,9 +23,15 @@ interface ResultsDashboardProps {
   onReset: () => void
 }
 
+/**
+ * Tabbed results view for a completed assessment: overview/compliance score,
+ * per-control NIST validation, identified gaps/risks, generated OSCAL
+ * artifacts (with JSON download), and remediation guidance.
+ */
 export default function ResultsDashboard({ results, sessionId, sessionToken, onReset }: ResultsDashboardProps) {
   const [activeTab, setActiveTab] = useState<ResultTab>('overview')
 
+  // Arrow-key/Home/End navigation between tabs, per WAI-ARIA tabs pattern.
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex = index
     if (event.key === 'ArrowRight') nextIndex = (index + 1) % RESULT_TABS.length
@@ -41,6 +47,8 @@ export default function ResultsDashboard({ results, sessionId, sessionToken, onR
   }
 
   const handleDownloadOSCAL = async () => {
+    // Fetch the generated OSCAL 1.2.0 JSON (SSP components + POA&M) and
+    // trigger a client-side download via a temporary object URL.
     try {
       const response = await axios.get(`${API_URL}/api/results/${sessionId}/oscal`, {
         headers: { 'X-Session-Token': sessionToken }
@@ -61,19 +69,35 @@ export default function ResultsDashboard({ results, sessionId, sessionToken, onR
 
   return (
     <div className="federal-results space-y-8">
-      {/* Success Header */}
+      {/* Completion Header */}
       <div className="backdrop-blur-xl bg-white/10 rounded-3xl shadow-2xl border border-white/30 p-10 hover:shadow-purple-500/20 transition-all">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-6">
             <div className="relative group">
-              <div className="absolute inset-0 bg-gradient-to-br from-green-400 to-emerald-600 rounded-2xl blur-lg opacity-75 group-hover:opacity-100 transition-opacity"></div>
-              <div className="relative bg-gradient-to-br from-green-500 to-emerald-600 p-5 rounded-2xl shadow-xl">
-                <CheckCircle2 className="w-14 h-14 text-white" />
+              <div className={`absolute inset-0 rounded-2xl blur-lg opacity-75 group-hover:opacity-100 transition-opacity ${
+                results.requires_human_review
+                  ? 'bg-gradient-to-br from-amber-400 to-orange-600'
+                  : 'bg-gradient-to-br from-green-400 to-emerald-600'
+              }`}></div>
+              <div className={`relative p-5 rounded-2xl shadow-xl ${
+                results.requires_human_review
+                  ? 'bg-gradient-to-br from-amber-500 to-orange-600'
+                  : 'bg-gradient-to-br from-green-500 to-emerald-600'
+              }`}>
+                {results.requires_human_review
+                  ? <AlertTriangle className="w-14 h-14 text-white" />
+                  : <CheckCircle2 className="w-14 h-14 text-white" />}
               </div>
             </div>
             <div>
-              <h2 className="text-4xl font-black bg-clip-text text-transparent bg-gradient-to-r from-white to-purple-200">Analysis Complete!</h2>
-              <p className="text-purple-200 text-lg mt-2">NIST 800-53 Rev 5 & OSCAL 1.2.0 validated</p>
+              <h2 className="text-4xl font-black text-white">
+                {results.requires_human_review ? 'Human Review Required' : 'Analysis Complete!'}
+              </h2>
+              <p className="text-purple-200 text-lg mt-2">
+                {results.requires_human_review
+                  ? 'Automated findings are incomplete or require verification before use.'
+                  : 'Automated NIST and OSCAL checks completed without review flags.'}
+              </p>
             </div>
           </div>
           <button
@@ -85,6 +109,17 @@ export default function ResultsDashboard({ results, sessionId, sessionToken, onR
           </button>
         </div>
       </div>
+
+      {results.requires_human_review && results.human_review_reasons?.length > 0 && (
+        <div role="alert" className="border-2 border-amber-400 bg-amber-50 p-6 text-amber-950">
+          <h3 className="font-bold">Do not rely on these results without manual verification</h3>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm">
+            {results.human_review_reasons.map((reason: string, index: number) => (
+              <li key={index}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Assessment Scope Summary */}
       {results.assessment_scope && (

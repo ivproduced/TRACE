@@ -1,7 +1,7 @@
 # 🎯 Project Summary
 
-**TRACE - Traceable Risk, Artifact & Control Evaluation**  
-AI-Powered Compliance Automation using Google Gemini 3
+**TRACE - Traceable Risk, Artifact & Control Evaluation**
+AI-Assisted Compliance Assessment using Google Gemini 2.5 Pro
 
 ---
 
@@ -20,11 +20,12 @@ Security compliance is **manual, time-consuming, and error-prone**:
 
 ### Our Solution
 
-**4 AI Agents powered by Google Gemini 3:**
+**5 AI agents powered by Google Gemini 2.5 Pro:**
 1. **Evidence Analyzer**: Multimodal extraction from any document type
 2. **Control Mapper**: Intelligent NIST 800-53 mapping with gap analysis
 3. **OSCAL Generator**: Creates valid SSP components and POA&M entries
-4. **Remediation Planner**: Actionable tasks with code snippets
+4. **NIST Validator**: Validates evidence against control requirements
+5. **Remediation Planner**: Actionable tasks with code snippets
 
 **Result**: What took hours now takes minutes, with better accuracy.
 
@@ -33,16 +34,16 @@ Security compliance is **manual, time-consuming, and error-prone**:
 ## 🏗️ Architecture Overview
 
 ```
-Frontend (Next.js) → Backend (FastAPI) → Google Gemini 3
+Frontend (Next.js) → Backend (FastAPI) → Google Gemini 2.5 Pro
                                       ↓
               Evidence → Mappings → OSCAL → Remediation
 ```
 
 **Tech Stack:**
-- **Frontend**: Next.js 14, React, TypeScript, Tailwind CSS
+- **Frontend**: Next.js 16, React 19, TypeScript, Tailwind CSS
 - **Backend**: FastAPI (Python), Google Generative AI SDK
-- **AI**: Google Gemini 3 (multimodal reasoning)
-- **Optional**: PostgreSQL, Redis, Cloud Storage
+- **AI**: Google Gemini 2.5 Pro
+- **Runtime State**: In-memory sessions and results; shared persistence is planned
 
 ---
 
@@ -53,7 +54,7 @@ Frontend (Next.js) → Backend (FastAPI) → Google Gemini 3
 cd backend
 python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env  # Add GOOGLE_AI_API_KEY
+# Create backend/.env using QUICKSTART.md
 uvicorn app.main:app --reload
 
 # Frontend (new terminal)
@@ -64,7 +65,7 @@ npm run dev
 
 Visit `http://localhost:3000` and upload evidence files!
 
-**Full instructions**: See [QUICKSTART.md](QUICKSTART.md)
+**Full instructions**: See [QUICKSTART.md](../QUICKSTART.md)
 
 ---
 
@@ -72,10 +73,6 @@ Visit `http://localhost:3000` and upload evidence files!
 
 ```
 TRACE/
-├── .internal/                  # Internal documentation
-│   ├── Architecture.md
-│   ├── Gemini_Integration_Description.md
-│   └── Project_Timeline.md
 ├── backend/                    # Python FastAPI backend
 │   ├── app/
 │   │   ├── main.py            # FastAPI application
@@ -211,7 +208,7 @@ Frontend displays:
 
 ---
 
-## 🌟 Why Google Gemini 3?
+## Why Google Gemini 2.5 Pro?
 
 **Multimodal Understanding**
 - Processes text AND images simultaneously
@@ -293,13 +290,14 @@ See TESTING.md
 
 ## 📚 Documentation Index
 
-- **[README.md](README.md)**: Project overview
-- **[QUICKSTART.md](QUICKSTART.md)**: Get started in 5 minutes
+- **[README.md](../README.md)**: Project overview
+- **[QUICKSTART.md](../QUICKSTART.md)**: Get started in 5 minutes
 - **[TESTING.md](TESTING.md)**: Testing guide with sample data
 - **[DEPLOYMENT.md](DEPLOYMENT.md)**: Production deployment
 - **[API.md](API.md)**: Complete API reference
-- **[.internal/Architecture.md](.internal/Architecture.md)**: System architecture
-- **[.internal/Gemini_Integration_Description.md](.internal/Gemini_Integration_Description.md)**: How we use Gemini
+- **[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)**: Repository and component map
+- **[TECH_STACK.md](TECH_STACK.md)**: Runtime and dependency inventory
+- **[SECURITY.md](SECURITY.md)**: Security policy and reporting
 
 ---
 
@@ -341,7 +339,7 @@ We welcome contributions! Here's how:
 
 ## 📝 License
 
-MIT License - see [LICENSE](LICENSE) file for details.
+MIT License - see [LICENSE](../LICENSE) file for details.
 
 ---
 
@@ -372,11 +370,12 @@ MIT License - see [LICENSE](LICENSE) file for details.
 - ✅ OSCAL SSP & POA&M generation
 - ✅ Remediation planning
 - ✅ Real-time UI with progress tracking
+- ✅ Server-enforced application login and protected analysis sessions
+- ✅ Local DLP, prompt-injection defenses, output validation, and model-call budgets
 
 ### Planned Features
 - 🔄 Multiple framework support (HIPAA, FedRAMP, SOC 2)
 - 🔄 Advanced visualizations (D3.js control matrix)
-- 🔄 User authentication & sessions
 - 🔄 Historical tracking & comparisons
 - 🔄 Batch processing
 - 🔄 API integrations (GitHub, Jira, ServiceNow)
@@ -415,6 +414,6 @@ MIT License - see [LICENSE](LICENSE) file for details.
 
 ---
 
-**Built with ❤️ using Google Gemini 3**
+**Built with Google Gemini 2.5 Pro**
 
-Ready to automate your compliance? [Get Started →](QUICKSTART.md)
+Ready to automate your compliance? [Get Started →](../QUICKSTART.md)

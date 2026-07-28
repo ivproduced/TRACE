@@ -5,6 +5,13 @@
  */
 
 import { test, expect } from '@playwright/test';
+import { authenticate } from './auth-helper';
+
+const appUrl = 'http://localhost:3000';
+
+test.beforeEach(async ({ page }) => {
+  await authenticate(page, appUrl);
+});
 
 test.describe('Complete Assessment Workflow', () => {
   
